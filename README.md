@@ -10,7 +10,7 @@ SSQPE is a self-contained, offline visualizer and analyzer for Microsoft SQL Ser
 - Drag-and-drop, file picker, and pasted ShowPlan XML input.
 - Actual and estimated rows, elapsed time, CPU, estimated cost, executions, reads, spills, warnings, predicates, objects, output columns, and per-thread counters.
 - A hierarchical operator list with Time, Cost, Rows, and Memory views.
-- A compact contour-packed, top-down, pannable, and zoomable node graph whose cards show reported elapsed time and estimated operator cost, with expandable nodes and a lockable details drawer.
+- A compact contour-packed, top-down, pannable, and zoomable node graph whose cards show operator-only elapsed time and estimated operator cost, with expandable nodes and a lockable details drawer.
 - PEV2-style severity badges for elapsed time relative to the selected statement and errors in total estimated rows.
 - Structural detection of repeated subtrees, grouped by shape. Selecting an instance displays its own NodeIds and runtime counters.
 - Multi-statement plans and statements that do not contain a physical operator tree.
@@ -56,15 +56,18 @@ The header follows the selected statement. Elapsed time and CPU come from `Query
 
 | Display | Calculation and interpretation |
 | --- | --- |
-| Operator elapsed | Maximum reported `ActualElapsedms` across threads. Row-mode timings usually include work below the node. Operators can overlap, so adding or subtracting their timers can misattribute time. |
+| Operator elapsed | Bright shows time attributed to the operator, dark shows descendants. Both segments use the same statement-wide scale. For a row-mode worker, subtract the sum of immediate child subtree times on the same worker from its inclusive timer. Batch-mode and exclusive-profile timers supply own time directly. A leaf takes its reported timer. |
+| Subtree elapsed | Row-mode inclusive timers supply the worker subtree time. For an exclusive timer, add the child subtree times if all inputs can be matched. The chart uses the worker with the longest known subtree when all worker totals are available. Details identify that worker and preserve the original maximum `ActualElapsedms`. |
 | Operator CPU | Sum of `ActualCPUms` across threads. Parallel workers can accumulate more CPU time than the elapsed duration of the statement. |
 | Estimated / actual rows | Both sides cover all executions. The estimate normally equals `EstimateRows × (1 + EstimateRebinds + EstimateRewinds)`. Actual rows are the sum of `ActualRows` across threads. For example, two workers returning 40 and 80 rows in one parallel scan produce 120 rows. |
 | Row summaries | Root output counts the rows emitted by the roots. Rows through operators counts each row at every operator it passes. Rows read covers operators reporting either a read estimate or an actual read counter. A missing input leaves the corresponding total unknown. |
 | Cost | Optimizer cost units. Operator cost is derived by subtracting immediate child subtree costs from the parent subtree cost. A missing cost or negative residual appears as a dash. |
 
+A striped bar indicates unavailable attribution. Exchanges, missing active-worker timers, ambiguous worker matches, and negative residuals can prevent a split. A bright segment alone can represent known own time with unknown subtree duration. Calculated times carry an ≈ prefix.
+
 The details drawer shows row counts and reported millisecond counters without display abbreviations. The thread section preserves individual XML attributes. A reported zero stays zero. A counter missing from an active thread makes the aggregate unknown. Threads with zero recorded executions can omit counters. If every thread omits a counter, SSQPE shows a dash.
 
-Clock badges compare reported operator elapsed time with the selected statement’s recorded elapsed time. The thresholds are above 10%, 40%, and 90%. Several operators may exceed the same threshold. Row badges compare total estimated and actual output using factors above 10×, 100×, and 1000×. A difference can originate in the number of executions as well as the rows returned per execution. Operators with zero recorded executions receive no row-error badge.
+Clock badges compare operator-only elapsed time with the selected statement’s recorded elapsed time. The thresholds are above 10%, 40%, and 90%. Several operators may exceed the same threshold. Row badges compare total estimated and actual output using factors above 10×, 100×, and 1000×. A difference can originate in the number of executions as well as the rows returned per execution. Operators with zero recorded executions receive no row-error badge.
 
 Filtered Key Lookups and RID Lookups are a special case. Their `EstimateRows` can already describe the output across all executions. SSQPE uses the supplied value directly and exposes it as `EstimateRows (XML)` in details. [Key Lookup properties](https://sqlserverfast.com/epr/key-lookup/) and [RID Lookup properties](https://sqlserverfast.com/epr/rid-lookup/).
 

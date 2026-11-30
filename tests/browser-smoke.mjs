@@ -139,6 +139,16 @@ const longSqlTail = `SELECT COUNT_BIG(*) AS [Tail marker] FROM dbo.Source;`;
 const xmlAttr = value => value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\r','&#13;').replaceAll('\n','&#10;');
 const longSqlPlan = `<?xml version="1.0"?><ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.0" Build="test"><BatchSequence><Batch><Statements><StmtSimple StatementId="1" StatementType="SELECT" StatementText="${xmlAttr(longSqlText)}"><QueryPlan><RelOp NodeId="0" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.01"><ConstantScan/></RelOp></QueryPlan></StmtSimple><StmtSimple StatementId="2" StatementType="SELECT" StatementText="${xmlAttr(longSqlTail)}"><QueryPlan><RelOp NodeId="1" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.01"><ConstantScan/></RelOp></QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
 const longSqlBatch = `${longSqlText}\n\n${longSqlTail}`;
+function parallelTimingPlan(profile, physical = 'Filter', childThreads = [2,1]) {
+  const timers = pairs => '<RunTimeInformation>' + pairs.map(([thread,time]) =>
+    `<RunTimeCountersPerThread Thread="${thread}" ActualExecutions="1" ActualExecutionMode="Row" ActualElapsedms="${time}"/>`
+  ).join('') + '</RunTimeInformation>';
+  return `<ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan"><BatchSequence><Batch><Statements>
+    <StmtSimple><QueryPlan ExclusiveProfileTimeActive="${profile}">
+    <RelOp NodeId="0" PhysicalOp="${physical}">${timers([[1,100],[2,90]])}<${physical}>
+    <RelOp NodeId="1" PhysicalOp="Index Scan">${timers([[childThreads[0],80],[childThreads[1],10]])}<IndexScan/></RelOp>
+    </${physical}></RelOp></QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
+}
 const partialPlan = `<?xml version="1.0" encoding="utf-16"?>
 <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan"><BatchSequence><Batch><Statements>
 <StmtSimple StatementText="SELECT N'Проверка'"><QueryPlan><QueryTimeStats ElapsedTime="300" CpuTime="150"/>
@@ -279,7 +289,7 @@ try {
   if (structure.detailsButton || !structure.flagSvg || structure.emojiLanguage) failures.push(`Toolbar or embedded language flags failed: ${JSON.stringify(structure)}`);
   if (structure.buildText!=='SQL Server build test' || !structure.buildTitle || structure.stats.length!==4 || structure.stats[0].text!=='Statement time: 5.85 min' || structure.stats[1].text!=='CPU: 1.56 min' || structure.stats[2].text!=='Compilation: 23 ms' || structure.stats[3].text!=='Peak used grant: 2.00 MB' || !structure.stats[3].title.includes('MaxUsedMemory')) failures.push(`Plan summary metrics failed: ${JSON.stringify(structure)}`);
   if (Math.abs(structure.renameWidth-22)>1 || Math.abs(structure.renameHeight-22)>1 || structure.renameRightError>1 || !structure.renameIcon || structure.renameTitle!=='Rename plan' || structure.renameAria!=='Rename plan') failures.push(`Plan rename control layout failed: ${JSON.stringify(structure)}`);
-  if (structure.version!=='v0.4.1' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
+  if (structure.version!=='v0.4.2' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
   if (structure.toggleFont < 20 || (structure.toggleOpacity !== '0' && !structure.hoverNone) || structure.barBackground === 'rgba(0, 0, 0, 0)' || structure.barMask === 'rgba(0, 0, 0, 0)' || structure.metricsBackground === 'rgba(0, 0, 0, 0)' || Number(structure.metricsZ) <= Number(structure.nameZ) || structure.metricsWidth <= structure.contentsWidth) failures.push(`Tree controls or opaque metric column failed: ${JSON.stringify(structure)}`);
   const subplanPacking = await evaluate(`(() => {
     const zones=Array.from(document.querySelectorAll('.subplan-zone')).map(zone=>({number:zone.dataset.subplanZone,left:zone.offsetLeft,right:zone.offsetLeft+zone.offsetWidth,top:zone.offsetTop,bottom:zone.offsetTop+zone.offsetHeight,center:zone.offsetLeft+zone.offsetWidth/2}));
@@ -337,12 +347,12 @@ try {
     };
     return {root:series('0'),child:series('1'),legend:document.querySelectorAll('#metricNotice .metric-dot').length};
   })()`);
-  if (Math.abs(timeMetric.root.elapsed-100)>0.1 || timeMetric.root.value!=='5.85 min' || Math.abs(timeMetric.child.elapsed-(172800/351000*100))>0.1 || timeMetric.child.value!=='2.88 min' || timeMetric.legend!==0) failures.push(`Time metric elapsed/current-operator scale failed: ${JSON.stringify(timeMetric)}`);
+  if (Math.abs(timeMetric.root.elapsed-100)>0.1 || timeMetric.root.value!=='—' || Math.abs(timeMetric.child.elapsed-(172800/351000*100))>0.1 || timeMetric.child.value!=='—' || timeMetric.legend!==3) failures.push(`Time metric elapsed/current-operator scale failed: ${JSON.stringify(timeMetric)}`);
   const graphOperatorStats = await evaluate(`(() => {
     const value=nodeId=>document.querySelector('.node-card[data-subplan="false"][data-node-id="'+nodeId+'"] .node-stats .stat:nth-child(2) .stat-value').textContent;
     return {root:value('0'),child:value('4')};
   })()`);
-  if (graphOperatorStats.root!=='5.85 min / —' || graphOperatorStats.child!=='1.00 s / 0.2') failures.push(`Graph cards do not show current-operator time/cost: ${JSON.stringify(graphOperatorStats)}`);
+  if (graphOperatorStats.root!=='— / —' || graphOperatorStats.child!=='— / 0.2') failures.push(`Graph cards do not show current-operator time/cost: ${JSON.stringify(graphOperatorStats)}`);
 
   const treePoint = await evaluate(`(() => {const tree=document.getElementById('tree'),name=tree.querySelector('.tree-name');tree.scrollLeft=0;const r=tree.getBoundingClientRect(),n=name.getBoundingClientRect();return {x:n.left+Math.min(70,n.width/2),y:n.top+n.height/2,left:r.left+10,canPan:tree.scrollWidth>tree.clientWidth}})()`);
   if (treePoint.canPan) {
@@ -413,7 +423,7 @@ try {
     const selected = document.querySelector('.node-card.selected[data-subplan="true"]');
     return [selected?.dataset.nodeId, selected?.querySelector('.node-stats .stat:nth-child(2) .stat-value').textContent];
   })()`);
-  assert.deepEqual(secondInstance, ['8','800 ms / 0.1']);
+  assert.deepEqual(secondInstance, ['8','— / 0.1']);
   const emptySelection = await evaluate(`(() => {document.querySelector('.node-card[data-subplan="false"][data-node-id="4"]').click();const opened=document.getElementById('detailsDrawer').classList.contains('open');document.getElementById('graph').dispatchEvent(new MouseEvent('click',{bubbles:true}));return {opened,selected:document.querySelectorAll('.node-card.selected').length,drawer:document.getElementById('detailsDrawer').classList.contains('open')}})()`);
   if (!emptySelection.opened || emptySelection.selected || emptySelection.drawer) failures.push(`Empty graph click did not clear selection: ${JSON.stringify(emptySelection)}`);
 
@@ -454,14 +464,43 @@ try {
   });
   const mixedTiming = await evaluate(`(() => {
     document.querySelector('[data-metric="time"]').click();
-    const series=nodeId=>{
-      const card=document.querySelector('.node-card[data-subplan="false"][data-node-id="'+nodeId+'"]'),row=document.querySelector('.tree-row[data-id="'+card.dataset.id+'"]');
-      const width=name=>parseFloat(row.querySelector('[data-series="'+name+'"]').style.width)||0;
-      return {elapsed:width('elapsed'),value:row.querySelector('.tree-value').textContent};
-    };
-    return {root:series('0'),sort:series('1'),inner:series('2'),leaf:series('3'),legend:document.getElementById('metricNotice').textContent};
+    return ['0','1','2','3'].map(id => {
+      const card = document.querySelector('.node-card[data-node-id="'+id+'"]');
+      const row = document.querySelector('.tree-row[data-id="'+card.dataset.id+'"]');
+      const width = (el, series) => parseFloat(el.querySelector('[data-series="'+series+'"]').style.width);
+      return [row.querySelector('.tree-value').textContent, width(row,'elapsed'), width(row,'own'), width(card,'own')];
+    });
   })()`);
-  if (Math.abs(mixedTiming.root.elapsed-100)>0.1 || mixedTiming.root.value!=='50.00 s' || Math.abs(mixedTiming.sort.elapsed-20)>0.1 || mixedTiming.sort.value!=='10.00 s' || Math.abs(mixedTiming.inner.elapsed-60)>0.1 || mixedTiming.inner.value!=='30.00 s' || mixedTiming.leaf.value!=='25.00 s' || mixedTiming.legend.includes('CPU')) failures.push(`Mixed Row/Batch elapsed-time estimate failed: ${JSON.stringify(mixedTiming)}`);
+  assert.deepEqual(mixedTiming, [
+    ['≈ 5.00 s',100,10,10],
+    ['10.00 s',80,20,20],
+    ['≈ 0 ms',60,0,0],
+    ['25.00 s',50,50,50]
+  ]);
+  for (const [xml, own, total, thread, striped] of [
+    [parallelTimingPlan(false), '≈ 90', '100', '1', false],
+    [parallelTimingPlan(true), '90', '≈ 170', '2', false],
+    [parallelTimingPlan(false, 'Filter', [3,4]), '—', '100', '1', true],
+    [parallelTimingPlan(false, 'Parallelism'), '—', '—', undefined, true]
+  ]) {
+    const fixtureName = `Timing test ${thread ?? 'exchange'} (${own})`;
+    const displayed = await evaluate(`(() => {
+      document.getElementById('menuBtn').click();
+      document.getElementById('planNameInput').value = ${JSON.stringify(fixtureName)};
+      document.getElementById('pasteBox').value = ${JSON.stringify(xml)};
+      document.getElementById('parsePasteBtn').click();
+      document.querySelector('[data-metric="time"]').click();
+      document.querySelector('.node-card[data-node-id="0"]').click();
+      const details = Object.fromEntries(Array.from(document.querySelectorAll('#drawerBody .detail-section:first-child .kv'),
+        row => [row.firstElementChild.textContent, row.lastElementChild.textContent]));
+      return {details, striped:Boolean(document.querySelector('.tree-row .time-unattributed'))};
+    })()`);
+    assert.equal(displayed.details['Operator time (ms)'], own);
+    assert.equal(displayed.details['Subtree time (ms)'], total);
+    assert.equal(displayed.details['Timing thread'], thread);
+    assert.equal(displayed.striped, striped);
+    await retry(async () => assert.ok(await evaluate(`Array.from(document.querySelectorAll('#homeHistoryList .history-name')).some(el => el.textContent === ${JSON.stringify(fixtureName)})`)));
+  }
   await evaluate(`document.getElementById('menuBtn').click();document.getElementById('pasteBox').value=${JSON.stringify(adaptiveJoinRuntime)};document.getElementById('parsePasteBtn').click()`);
   await retry(async () => {
     if (!await evaluate("document.getElementById('viewer').classList.contains('visible') && document.querySelectorAll('.node-card').length===2")) throw new Error('Adaptive Join runtime plan did not render');
@@ -573,7 +612,7 @@ try {
   assert.equal(partial.details['Reported elapsed (max thread) (ms)'], '80');
   assert.equal(partial.details['Logical reads'], '—');
   assert.equal(partial.details.Scans, '0');
-  assert.match(partial.badge, /26\.667%/);
+  assert.equal(partial.badge, undefined);
   assert.equal(partial.skippedAlert, false);
   assert.equal(partial.processed, '—');
   assert.deepEqual(partial.rows, ['120 / 120', '99 / 0', '— / —']);
@@ -581,6 +620,7 @@ try {
   assert.deepEqual(partial.secondHeader, ['Compilation: 3 ms']);
   assert.equal(partial.lookup, '7 / —');
   assert.match(partial.sql, /Проверка/);
+  await retry(async () => assert.ok(await evaluate("Array.from(document.querySelectorAll('#homeHistoryList .history-name')).some(el => el.textContent === 'partial.sqlplan')")));
   const historyReorder = await evaluate(`(async()=>{
     document.getElementById('closeQuery').click();document.getElementById('menuBtn').click();await new Promise(resolve=>setTimeout(resolve,150));
     const list=document.getElementById('homeHistoryList'),items=Array.from(list.querySelectorAll('.history-item')),before=items.map(item=>item.dataset.id);

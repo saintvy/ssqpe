@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-11-30
+
+### Fixed
+
+- Restore separate operator and descendant elapsed times in the tree and graph. Compute row-mode residuals within a worker and mark unavailable attribution explicitly.
+
 ## [0.4.1] - 2026-11-30
 
 ### Changed
