@@ -47,7 +47,7 @@
     .file-input { display: none; }
     .workspace { display: grid; grid-template-columns: var(--left-width) 6px minmax(0, 1fr); min-height: 0; }
     .sidebar { min-width: 0; background: var(--surface); overflow: hidden; }
-    .plan-sidebar { height: 100%; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+    .plan-sidebar { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
     .home-sidebar { height: 100%; display: grid; grid-template-rows: auto minmax(0,1fr); }
     .home-sidebar-head { display: flex; align-items: center; gap: 8px; padding: 13px 14px; border-bottom: 1px solid var(--border); }
     .home-sidebar-head h2 { margin: 0; flex: 1; font-size: 15px; }
@@ -68,7 +68,7 @@
     .statement-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; border-bottom: 1px solid var(--border); scrollbar-width: thin; }
     .statement-tab { border: 1px solid var(--border); background: transparent; border-radius: 6px; padding: 5px 9px; cursor: pointer; color: var(--muted); white-space: nowrap; }
     .statement-tab.active { color: var(--text); border-color: var(--accent); background: #1b3145; }
-    .tree-panel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+    .tree-panel { grid-row: 3; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
     .metric-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 10px; border-bottom: 1px solid var(--border); }
     .metric-expand { margin-right: auto; padding: 4px 8px; }
     .metric-notice { flex: 0 0 100%; color: var(--warning); font-size: 11px; min-height: 0; }
@@ -96,13 +96,12 @@
     .tree-bar .subtree, .tree-bar .self { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; min-width: 0; }
     .tree-bar .subtree { opacity: .27; }
     .tree-bar .self { opacity: .92; }
-    .tree-bar .time-elapsed, .tree-bar .time-current { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; min-width: 0; background: var(--time); }
-    .tree-bar .time-elapsed { opacity: .3; }
-    .tree-bar .time-current { opacity: .95; }
+    .tree-bar .time-elapsed { position: absolute; inset: 0 auto 0 0; background: var(--time); }
     .tree-bar .memory-granted, .tree-bar .memory-used { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; min-width: 0; background: var(--memory); }
     .tree-bar .memory-granted { opacity: .3; }
     .tree-bar .memory-used { opacity: .95; }
     .tree-bar .rows-segment { position: absolute; z-index: 1; top: 0; bottom: 0; min-width: 0; }
+    .tree-bar .severity-unknown { background: var(--muted); }
     .tree-bar .rows-estimate.severity-0 { background: #34485a; }
     .tree-bar .rows-actual.severity-0 { background: #4fd0a4; }
     .tree-bar .rows-estimate.severity-2 { background: #68591f; }
@@ -274,7 +273,7 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.3.4</small></div>
+      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.4.1</small></div>
       <div class="top-actions">
         <button class="btn hidden" id="menuBtn" data-i18n="backToMenu"></button>
         <button class="btn hidden" id="historyBtn"><span data-i18n="history"></span> <span id="historyCount"></span></button>
@@ -358,20 +357,21 @@
 
     const I18N = {
       ru: {
+        allExecutions: 'За все выполнения', actualRowsRead: 'Фактически прочитано за все выполнения', estimatedTotalRows: 'Оценка строк за все выполнения', estimatedExecutions: 'Ожидаемое число выполнений', timingExplanation: 'ActualElapsedms — максимум по потокам, ActualCPUms — сумма. В построчном режиме время обычно включает дочерние узлы. Параллельные ветви могут работать одновременно.',
         languageName: 'Русский', backToMenu: 'Возврат в меню', history: 'История', language: 'Язык интерфейса', savedPlans: 'Сохранённые планы', clear: 'Очистить',
         expandAll: 'Развернуть всё', time: 'Время', cost: 'Стоимость', rows: 'Строки', memoryMetric: 'Память', stats: 'Статистика', waitStats: 'WaitStats', waitCount: 'WaitCount', maximum: 'Максимум', resizeSidebar: 'Изменить ширину панели',
         openExecutionPlan: 'Откройте план выполнения SQL Server', dropDescription: 'Перетащите сюда файл <b>.sqlplan</b> из SSMS, выберите его с диска или вставьте ShowPlan XML. Данные не покидают браузер.',
         planNamePlaceholder: 'Имя плана для истории (необязательно)', chooseFile: 'Выбрать файл', pastePlaceholder: 'Вставьте XML, начинающийся с <ShowPlanXML …>', parseXml: 'Разобрать XML',
         resetView: 'Сбросить вид', details: 'Детали', keepDetailsHidden: 'Скрыть детали', showDetails: 'Показать детали', close: 'Закрыть', collapseSubtree: 'Свернуть дочернее поддерево', expandSubtree: 'Развернуть дочернее поддерево', queryText: 'Текст запроса', showQuery: 'Показать SQL-текст', queryUnavailable: 'SQL-текст отсутствует', showRawPlan: 'Показать исходный план', rawPlan: 'Исходный XML-план', copy: 'Скопировать', copySection: 'Скопировать раздел', copied: 'Текст скопирован', copyFailed: 'Не удалось скопировать текст',
-        actualPlan: 'Фактический', estimatedPlan: 'Оценочный', statementsShort: 'запр.', nodesShort: 'узлов', query: 'Запрос', queryNumber: 'Запрос {number}', sqlServerBuild: 'сборка SQL Server', buildHint: 'Номер сборки SQL Server, сформировавшей этот план', totalExecutionTime: 'Общее время', totalExecutionTimeHint: 'Сумма QueryTimeStats.ElapsedTime по всем запросам плана', planningTime: 'Планирование', planningTimeHint: 'Сумма QueryPlan.CompileTime по всем запросам плана', peakQueryMemory: 'Пик памяти запроса', peakQueryMemoryHint: 'Максимальное значение MaxUsedMemory из memory grant, сообщённое SQL Server. Это не полное потребление памяти сервером.',
-        noStatementGraph: 'В этом запросе нет графа операторов.', noGraphFromServer: 'Для этого запроса SQL Server не предоставил дерево операторов.', timeUnavailable: 'В XML отсутствует ActualElapsedms — фактическое время операторов неизвестно.',
-        subtree: 'Поддерево', currentNode: 'Текущий оператор', estimate: 'Оценка', actual: 'Факт', grantedMemory: 'Предоставленная память', usedMemory: 'Использованная память', tempDbReadsWrites: 'Чтения / записи tempdb', memoryUnavailable: 'Данные памяти оператора отсутствуют', grantWaitTime: 'Ожидание выдачи памяти', queryOutputRows: 'Выходные строки запроса', operatorProcessedRows: 'Строки через операторы', operatorReadRows: 'Прочитанные строки', queryOutputRowsHint: 'Сумма выходных строк корневых операторов за выполнение.', operatorProcessedRowsHint: 'Сумма строк всех операторов; строки учитываются на нескольких уровнях.', operatorReadRowsHint: 'Сумма строк, прочитанных сообщившими эту метрику операторами.', noActualRows: 'Фактическое количество строк отсутствует', underestimated: 'Недооценено: фактических строк больше оценки', overestimated: 'Переоценено: фактических строк меньше оценки', closeEstimate: 'Оценка близка к факту', underShort: 'недооценка', overShort: 'переоценка', closeShort: 'до 10×', rowSeverity2: 'ошибка >10×', rowSeverity3: 'ошибка >100×', rowSeverity4: 'ошибка >1000×',
-        clickNode: 'Нажмите, чтобы открыть характеристики', rowsEstimateActual: 'Строки за выполнение: оценка / факт', timeCost: 'Время / стоимость узла', executions: 'Выполнения', outputColumns: 'Выходные столбцы', actualCpuTime: 'Фактическое затраченное процессорное время', actualJoinType: 'Фактически выбранный тип соединения',
-        flagWarning: 'Предупреждение оператора', flagParallel: 'Параллельное выполнение', flagBatch: 'Пакетный режим выполнения', slowNode: 'Медленный оператор: {percent}% общего времени ({time})', badRowEstimate: 'Плохая оценка строк: {direction} в {factor}× (за выполнение: оценка {estimated}, факт {actual})', underDirection: 'недооценка', overDirection: 'переоценка',
-        operator: 'Оператор', primaryMetrics: 'Основные показатели', estimatedRows: 'Оценка строк за выполнение', actualRows: 'Фактические строки за выполнение', actualRowsAllExecutions: 'Фактические строки за все выполнения', actualTime: 'Фактическое elapsed-время', exclusiveTime: 'Время текущего оператора (оценка)', exclusiveTimeExplanation: 'Режимозависимая оценка критического пути: в Row Mode ActualElapsedms считается временем поддерева, а в Batch Mode — временем самого узла. Время Batch-узлов накапливается до ближайшего Row-узла; для перекрывающихся дочерних ветвей используется самая длинная. Параллельное и конвейерное выполнение не позволяет считать это точным измерением.', subtreeCost: 'Стоимость поддерева', selfCost: 'Собственная стоимость', mode: 'Режим',
+        actualPlan: 'Есть статистика выполнения', estimatedPlan: 'Без статистики выполнения', statementsShort: 'запр.', nodesShort: 'узлов', query: 'Запрос', queryNumber: 'Запрос {number}', sqlServerBuild: 'сборка SQL Server', buildHint: 'Номер сборки SQL Server, сформировавшей этот план', totalExecutionTime: 'Время запроса', planningTime: 'Компиляция', peakQueryMemory: 'Пик использованного гранта',
+        noStatementGraph: 'В этом запросе нет графа операторов.', noGraphFromServer: 'Для этого запроса SQL Server не предоставил дерево операторов.', timeUnavailable: 'Время операторов недоступно.',
+        subtree: 'Поддерево', currentNode: 'Текущий оператор', estimate: 'Оценка', actual: 'Факт', grantedMemory: 'Предоставленная память', usedMemory: 'Использованная память', tempDbReadsWrites: 'Чтения / записи tempdb', memoryUnavailable: 'Данные памяти оператора отсутствуют', grantWaitTime: 'Ожидание выдачи памяти', queryOutputRows: 'Выход корневых операторов', operatorProcessedRows: 'Строки через операторы', operatorReadRows: 'Чтение по доступным узлам', queryOutputRowsHint: 'Сумма выходных строк корней за все выполнения.', operatorProcessedRowsHint: 'Сумма выходных строк за все выполнения всех узлов. Одна строка может учитываться на нескольких уровнях.', operatorReadRowsHint: 'Узлы с EstimatedRowsRead или ActualRowsRead. Для каждой суммы нужны значения всех этих узлов.', underestimated: 'Недооценено: фактических строк больше оценки', overestimated: 'Переоценено: фактических строк меньше оценки', closeEstimate: 'Оценка близка к факту', underShort: 'недооценка', overShort: 'переоценка', closeShort: 'до 10×', rowSeverity2: 'ошибка >10×', rowSeverity3: 'ошибка >100×', rowSeverity4: 'ошибка >1000×',
+        clickNode: 'Нажмите, чтобы открыть характеристики', rowsEstimateActual: 'Всего строк: оценка / факт', timeCost: 'Время / оцен. стоимость', executions: 'Выполнения по всем потокам', outputColumns: 'Выходные столбцы', actualCpuTime: 'Время CPU', actualJoinType: 'Фактически выбранный тип соединения',
+        flagWarning: 'Предупреждение оператора', flagParallel: 'Параллельный оператор по плану', flagBatch: 'Пакетный режим выполнения', slowNode: 'Время по XML {time}, {percent}% длительности запроса. Время узлов может перекрываться.', badRowEstimate: 'За все выполнения: {direction} в {factor}× (оценка {estimated}, факт {actual})', underDirection: 'недооценка', overDirection: 'переоценка',
+        operator: 'Оператор', primaryMetrics: 'Основные показатели', estimatedRows: 'Оценка строк за выполнение', actualRowsAllExecutions: 'Фактические строки за все выполнения', actualTime: 'Время по XML (макс. по потокам)', subtreeCost: 'Оценочная стоимость поддерева', selfCost: 'Расчётная стоимость оператора', mode: 'Фактический режим',
         ioAndCache: 'Ввод-вывод и кеш', logicalReads: 'Логические чтения', physicalReads: 'Физические чтения', readAhead: 'Упреждающие чтения', lobLogicalReads: 'Логические чтения LOB', lobPhysicalReads: 'Физические чтения LOB', scans: 'Сканирования',
         warnings: 'Предупреждения', object: 'Объект', operandsPredicates: 'Операнды и предикаты', definedValues: 'Определяемые значения', optimizerEstimates: 'Оценки оптимизатора', averageRowSize: 'Средний размер строки', estimatedRowsRead: 'Оценка прочитанных строк', tableCardinality: 'Кардинальность таблицы', showPlanAttributes: 'Атрибуты ShowPlan', threads: 'Потоки', thread: 'Поток', elapsed: 'Время',
-        reusableSubplan: 'Повторно используемый подплан {number}', calls: 'вызовов',
+        reusableSubplan: 'Похожее поддерево {number}', calls: 'экземпляров',
         emptyHistory: 'История пока пуста', delete: 'Удалить', historyMeta: '{date} · {statements} запр. · {nodes} узлов', reorderPlan: 'Перетащите, чтобы изменить порядок', historyOrderFailed: 'Не удалось сохранить порядок планов',
         xmlParseError: 'XML не удалось разобрать: {details}', expectedShowPlan: 'Ожидался XML-план SQL Server с корнем <ShowPlanXML>.', noStatements: 'В документе не найден ни один statement или QueryPlan.',
         defaultPlan: 'План SQL Server', pastedPlan: 'Вставленный план', planOpened: 'План открыт: {nodes} операторов', planSaveFailed: 'План открыт, но сохранить историю не удалось', renamePlan: 'Изменить название плана', planRenamed: 'Название плана изменено', planRenameFailed: 'Название изменено, но обновить историю не удалось', pasteFirst: 'Сначала вставьте ShowPlan XML', fileTooLarge: 'Файл больше 30 МБ; откройте более компактный план.', openFailed: 'Не удалось открыть план',
@@ -380,20 +380,21 @@
         minute: 'мин', second: 'с', millisecond: 'мс', gigabyte: 'ГБ', megabyte: 'МБ', kilobyte: 'КБ', missing: '—'
       },
       en: {
+        allExecutions: 'All executions', actualRowsRead: 'Actual rows read for all executions', estimatedTotalRows: 'Estimated rows for all executions', estimatedExecutions: 'Estimated executions', timingExplanation: 'Elapsed uses the maximum ActualElapsedms across threads. CPU sums ActualCPUms. Row-mode timings usually include child operators. Parallel branches can overlap.',
         languageName: 'English', backToMenu: 'Back to menu', history: 'History', language: 'Interface language', savedPlans: 'Saved plans', clear: 'Clear',
         expandAll: 'Expand all', time: 'Time', cost: 'Cost', rows: 'Rows', memoryMetric: 'Memory', stats: 'Stats', waitStats: 'WaitStats', waitCount: 'WaitCount', maximum: 'Maximum', resizeSidebar: 'Resize sidebar',
         openExecutionPlan: 'Open a SQL Server execution plan', dropDescription: 'Drop an SSMS <b>.sqlplan</b> file here, choose one from disk, or paste ShowPlan XML. Your data never leaves the browser.',
         planNamePlaceholder: 'Plan name for history (optional)', chooseFile: 'Choose file', pastePlaceholder: 'Paste XML starting with <ShowPlanXML …>', parseXml: 'Parse XML',
         resetView: 'Reset view', details: 'Details', keepDetailsHidden: 'Keep details hidden', showDetails: 'Show details', close: 'Close', collapseSubtree: 'Collapse child subtree', expandSubtree: 'Expand child subtree', queryText: 'Query text', showQuery: 'Show SQL text', queryUnavailable: 'SQL text unavailable', showRawPlan: 'Show raw plan', rawPlan: 'Raw XML plan', copy: 'Copy', copySection: 'Copy section', copied: 'Text copied', copyFailed: 'Could not copy text',
-        actualPlan: 'Actual', estimatedPlan: 'Estimated', statementsShort: 'queries', nodesShort: 'nodes', query: 'Query', queryNumber: 'Query {number}', sqlServerBuild: 'SQL Server build', buildHint: 'Build number of the SQL Server instance that produced this plan', totalExecutionTime: 'Total time', totalExecutionTimeHint: 'Sum of QueryTimeStats.ElapsedTime across all queries in the plan', planningTime: 'Planning', planningTimeHint: 'Sum of QueryPlan.CompileTime across all queries in the plan', peakQueryMemory: 'Peak query memory', peakQueryMemoryHint: 'Maximum MaxUsedMemory from the memory grant reported by SQL Server. This is not the server process\'s total memory usage.',
-        noStatementGraph: 'This query has no operator graph.', noGraphFromServer: 'SQL Server did not provide an operator tree for this query.', timeUnavailable: 'ActualElapsedms is absent from the XML — operator elapsed time is unknown.',
-        subtree: 'Subtree', currentNode: 'Current operator', estimate: 'Estimate', actual: 'Actual', grantedMemory: 'Granted memory', usedMemory: 'Used memory', tempDbReadsWrites: 'tempdb reads / writes', memoryUnavailable: 'Operator memory data is unavailable', grantWaitTime: 'Memory grant wait', queryOutputRows: 'Query output rows', operatorProcessedRows: 'Rows through operators', operatorReadRows: 'Rows read', queryOutputRowsHint: 'Sum of root-operator output rows per execution.', operatorProcessedRowsHint: 'Sum across operators; rows are counted at multiple levels.', operatorReadRowsHint: 'Sum of rows read by operators reporting this metric.', noActualRows: 'Actual row count is unavailable', underestimated: 'Underestimated: actual rows exceed the estimate', overestimated: 'Overestimated: actual rows are below the estimate', closeEstimate: 'Estimate is close to actual', underShort: 'underestimated', overShort: 'overestimated', closeShort: 'up to 10×', rowSeverity2: 'error >10×', rowSeverity3: 'error >100×', rowSeverity4: 'error >1000×',
-        clickNode: 'Click to open operator details', rowsEstimateActual: 'Rows per execution: estimate / actual', timeCost: 'Operator time / cost', executions: 'Executions', outputColumns: 'Output columns', actualCpuTime: 'Actual elapsed CPU time', actualJoinType: 'Actual join type',
-        flagWarning: 'Operator warning', flagParallel: 'Parallel execution', flagBatch: 'Batch execution mode', slowNode: 'Slow operator: {percent}% of total time ({time})', badRowEstimate: 'Bad row estimate: {direction} by {factor}× (per execution: estimated {estimated}, actual {actual})', underDirection: 'underestimated', overDirection: 'overestimated',
-        operator: 'Operator', primaryMetrics: 'Primary metrics', estimatedRows: 'Estimated rows per execution', actualRows: 'Actual rows per execution', actualRowsAllExecutions: 'Actual rows for all executions', actualTime: 'Actual elapsed time', exclusiveTime: 'Current-operator time (estimated)', exclusiveTimeExplanation: 'Execution-mode-aware critical-path estimate: ActualElapsedms is treated as subtree time in Row Mode and as node-only time in Batch Mode. Batch-node time accumulates down to the nearest Row node; the longest overlapping child branch is used. Parallel and pipelined execution prevents this from being an exact measurement.', subtreeCost: 'Subtree cost', selfCost: 'Self cost', mode: 'Mode',
+        actualPlan: 'Runtime statistics present', estimatedPlan: 'No runtime statistics', statementsShort: 'queries', nodesShort: 'nodes', query: 'Query', queryNumber: 'Query {number}', sqlServerBuild: 'SQL Server build', buildHint: 'Build number of the SQL Server instance that produced this plan', totalExecutionTime: 'Statement time', planningTime: 'Compilation', peakQueryMemory: 'Peak used grant',
+        noStatementGraph: 'This query has no operator graph.', noGraphFromServer: 'SQL Server did not provide an operator tree for this query.', timeUnavailable: 'Operator elapsed time unavailable.',
+        subtree: 'Subtree', currentNode: 'Current operator', estimate: 'Estimate', actual: 'Actual', grantedMemory: 'Granted memory', usedMemory: 'Used memory', tempDbReadsWrites: 'tempdb reads / writes', memoryUnavailable: 'Operator memory data is unavailable', grantWaitTime: 'Memory grant wait', queryOutputRows: 'Root output rows', operatorProcessedRows: 'Rows through operators', operatorReadRows: 'Rows read at reporting nodes', queryOutputRowsHint: 'Total output rows at the roots across all executions.', operatorProcessedRowsHint: 'Total output across all executions of every operator. A row can be counted at several levels.', operatorReadRowsHint: 'Operators with EstimatedRowsRead or ActualRowsRead. Each total requires that metric at every included operator.', underestimated: 'Underestimated: actual rows exceed the estimate', overestimated: 'Overestimated: actual rows are below the estimate', closeEstimate: 'Estimate is close to actual', underShort: 'underestimated', overShort: 'overestimated', closeShort: 'up to 10×', rowSeverity2: 'error >10×', rowSeverity3: 'error >100×', rowSeverity4: 'error >1000×',
+        clickNode: 'Click to open operator details', rowsEstimateActual: 'Total rows: est. / actual', timeCost: 'Elapsed / est. cost', executions: 'Executions across threads', outputColumns: 'Output columns', actualCpuTime: 'CPU time', actualJoinType: 'Actual join type',
+        flagWarning: 'Operator warning', flagParallel: 'Compiled for parallelism', flagBatch: 'Batch execution mode', slowNode: 'Reported elapsed {time}, {percent}% of statement elapsed. Operator times can overlap.', badRowEstimate: 'Total row count {direction} by {factor}× (estimated {estimated}, actual {actual})', underDirection: 'underestimated', overDirection: 'overestimated',
+        operator: 'Operator', primaryMetrics: 'Primary metrics', estimatedRows: 'Estimated rows per execution', actualRowsAllExecutions: 'Actual rows for all executions', actualTime: 'Reported elapsed (max thread)', subtreeCost: 'Estimated subtree cost', selfCost: 'Derived operator cost', mode: 'Actual execution mode',
         ioAndCache: 'I/O and cache', logicalReads: 'Logical reads', physicalReads: 'Physical reads', readAhead: 'Read-ahead reads', lobLogicalReads: 'LOB logical reads', lobPhysicalReads: 'LOB physical reads', scans: 'Scans',
         warnings: 'Warnings', object: 'Object', operandsPredicates: 'Operands and predicates', definedValues: 'Defined values', optimizerEstimates: 'Optimizer estimates', averageRowSize: 'Average row size', estimatedRowsRead: 'Estimated rows read', tableCardinality: 'Table cardinality', showPlanAttributes: 'ShowPlan attributes', threads: 'Threads', thread: 'Thread', elapsed: 'Elapsed',
-        reusableSubplan: 'Reusable subplan {number}', calls: 'calls',
+        reusableSubplan: 'Similar subtree {number}', calls: 'instances',
         emptyHistory: 'History is empty', delete: 'Delete', historyMeta: '{date} · {statements} queries · {nodes} nodes', reorderPlan: 'Drag to reorder', historyOrderFailed: 'Could not save plan order',
         xmlParseError: 'Could not parse XML: {details}', expectedShowPlan: 'Expected a SQL Server XML plan with a <ShowPlanXML> root.', noStatements: 'No statement or QueryPlan was found in the document.',
         defaultPlan: 'SQL Server plan', pastedPlan: 'Pasted plan', planOpened: 'Plan opened: {nodes} operators', planSaveFailed: 'The plan opened, but history could not be saved', renamePlan: 'Rename plan', planRenamed: 'Plan renamed', planRenameFailed: 'The plan was renamed, but history could not be updated', pasteFirst: 'Paste ShowPlan XML first', fileTooLarge: 'The file is larger than 30 MB; open a more compact plan.', openFailed: 'Could not open the plan',
@@ -457,11 +458,20 @@
     const lname = el => el && (el.localName || el.nodeName.split(':').pop());
     const all = (root, name) => Array.from(root.getElementsByTagNameNS('*', name));
     const children = (root, name) => Array.from(root.children || []).filter(el => !name || lname(el) === name);
-    const first = (root, name) => all(root, name)[0] || null;
     const attr = (el, name, fallback = '') => el && el.hasAttribute(name) ? el.getAttribute(name) : fallback;
-    const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;
     const bool = value => value === '1' || String(value).toLowerCase() === 'true';
-    const optionalNumber = value => value !== '' && value !== null && value !== undefined && Number.isFinite(Number(value)) ? Number(value) : null;
+    const optionalNumber = value => value != null && String(value).trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+    const numberAttr = (el, key) => optionalNumber(attr(el, key));
+    const completeSum = values => {
+      if (!values.length || !values.every(Number.isFinite)) return null;
+      const sum = values.reduce((total, value) => total + value, 0);
+      return Number.isFinite(sum) ? sum : null;
+    };
+    const counterSum = values => {
+      const sum = completeSum(values);
+      return Number.isSafeInteger(sum) ? sum : null;
+    };
+    const exactNumber = value => value == null ? t('missing') : String(value);
     const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
     const shortText = (s, n = 90) => (s || '').replace(/\s+/g, ' ').trim().slice(0, n);
     const formatNumber = value => {
@@ -479,6 +489,7 @@
       if (value === null || value === undefined || value === '') return t('missing');
       const n = Number(value);
       if (!Number.isFinite(n)) return String(value);
+      if (n !== 0 && Math.abs(n) < 0.1) return formatNumber(n);
       return Math.abs(n) < 1000 ? n.toFixed(1) : formatNumber(n);
     };
     const formatRowsHtml = value => {
@@ -508,9 +519,9 @@
     }
 
     function estimateInfo(node) {
-      if (!node.runtime?.hasRows) return null;
-      const estimated = node.estimatedRows;
-      const actual = actualRowsPerExecution(node);
+      const estimated = node.totalEstimatedRows;
+      const actual = node.runtime?.ActualRows;
+      if (estimated == null || actual == null || node.runtime.ActualExecutions === 0) return null;
       let factor = 1;
       let direction = '';
       if (actual > estimated) {
@@ -524,35 +535,13 @@
       return { estimated, actual, factor, direction, severity };
     }
 
-    function actualRowsPerExecution(node) {
-      const runtime = node.runtime;
-      if (!runtime?.hasRows) return null;
-      return runtime.hasExecutions && runtime.ActualExecutions > 0
-        ? runtime.ActualRows / runtime.ActualExecutions
-        : runtime.ActualRows;
-    }
-
-    function actualRowsReadPerExecution(node) {
-      const runtime = node.runtime;
-      if (!runtime?.hasRowsRead) return null;
-      return runtime.hasExecutions && runtime.ActualExecutions > 0
-        ? runtime.ActualRowsRead / runtime.ActualExecutions
-        : runtime.ActualRowsRead;
-    }
-
-    function statementExecutionTime(statement) {
-      const rootTimes = statement.roots.map(root => root.elapsed).filter(value => value !== null && value > 0);
-      if (rootTimes.length) return Math.max(...rootTimes);
-      return Math.max(...flatten(statement.roots).map(node => node.elapsed || 0), 0);
-    }
-
     function performanceBadges(node, executionTime) {
       const badges = [];
-      if (executionTime > 0 && node.selfTime !== null) {
-        const percent = Math.round((node.selfTime / executionTime) * 100);
+      if (executionTime > 0 && node.elapsed !== null) {
+        const percent = 100 * node.elapsed / executionTime;
         const severity = timeSeverity(percent);
         if (severity) {
-          const tip = t('slowNode',{percent,time:formatMs(node.selfTime)});
+          const tip = t('slowNode',{percent:formatNumber(percent),time:formatMs(node.elapsed)});
           badges.push(`<span class="performance-badge severity-${severity}" tabindex="0" data-alert="time" data-tip="${esc(tip)}" title="${esc(tip)}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.6 1.7"></path></svg></span>`);
         }
       }
@@ -565,20 +554,17 @@
       return badges.length ? `<span class="performance-badges">${badges.join('')}</span>` : '';
     }
 
-    function directWithin(relop, tag) {
-      return all(relop, tag).filter(el => {
-        let p = el.parentElement;
-        while (p && p !== relop && lname(p) !== 'RelOp') p = p.parentElement;
-        return p === relop;
-      });
-    }
-
-    function directChildRelOps(relop) {
-      return all(relop, 'RelOp').filter(candidate => {
-        let p = candidate.parentElement;
-        while (p && lname(p) !== 'RelOp') p = p.parentElement;
-        return p === relop;
-      });
+    function directWithin(owner, tag) {
+      const matches = [];
+      function visit(parent) {
+        for (const child of parent.children) {
+          const name = lname(child);
+          if (name === tag) matches.push(child);
+          if (name !== 'RelOp' && name !== 'QueryPlan') visit(child);
+        }
+      }
+      visit(owner);
+      return matches;
     }
 
     function nearestAncestor(el, name) {
@@ -607,24 +593,19 @@
     function runtimeAggregate(relop) {
       const counters = directWithin(relop, 'RunTimeCountersPerThread');
       if (!counters.length) return null;
-      const sumKeys = ['ActualRows','ActualRowsRead','ActualCPUms','ActualLogicalReads','ActualPhysicalReads','ActualReadAheads','ActualLobLogicalReads','ActualLobPhysicalReads','ActualLobReadAheads','ActualScans','ActualRebinds','ActualRewinds','ActualExecutions','Batches','ActualEndOfScans'];
-      const result = {
-        threads: counters.length,
-        threadRows: [],
-        hasElapsed: counters.some(el => el.hasAttribute('ActualElapsedms')),
-        hasCPU: counters.some(el => el.hasAttribute('ActualCPUms')),
-        hasRows: counters.some(el => el.hasAttribute('ActualRows')),
-        hasRowsRead: counters.some(el => el.hasAttribute('ActualRowsRead')),
-        hasExecutions: counters.some(el => el.hasAttribute('ActualExecutions'))
-      };
-      sumKeys.forEach(k => result[k] = counters.reduce((sum, el) => sum + num(attr(el, k)), 0));
-      result.ActualElapsedms = counters.reduce((max, el) => Math.max(max, num(attr(el, 'ActualElapsedms'))), 0);
-      result.ActualExecutionsMax = counters.reduce((max, el) => Math.max(max, num(attr(el, 'ActualExecutions'))), 0);
-      result.ActualExecutionMode = counters.map(el => attr(el, 'ActualExecutionMode')).find(Boolean) || '';
+      const result = {};
+      const keys = ['ActualRows','ActualRowsRead','ActualCPUms','ActualLogicalReads','ActualPhysicalReads','ActualReadAheads','ActualLobLogicalReads','ActualLobPhysicalReads','ActualScans','ActualExecutions','ActualElapsedms'];
+      for (const key of keys) {
+        // An inactive worker can omit counters. A missing counter on an active
+        // worker makes the operator total unknown. Preserve explicitly reported zeros.
+        const contributors = counters.filter(el => el.hasAttribute(key) || numberAttr(el, 'ActualExecutions') !== 0);
+        const values = contributors.map(el => numberAttr(el, key));
+        result[key] = values.length && values.every(Number.isSafeInteger)
+          ? (key === 'ActualElapsedms' ? Math.max(...values) : counterSum(values)) : null;
+      }
+      result.ActualExecutionMode = Array.from(new Set(counters.map(el => attr(el, 'ActualExecutionMode')).filter(Boolean))).join(', ');
       result.ActualJoinType = Array.from(new Set(counters.map(el => attr(el, 'ActualJoinType')).filter(Boolean))).join(', ');
-      result.threadRows = counters.map(el => ({
-        Thread: attr(el, 'Thread'), ActualRows: attr(el, 'ActualRows'), ActualElapsedms: attr(el, 'ActualElapsedms'), ActualCPUms: attr(el, 'ActualCPUms'), ActualExecutions: attr(el, 'ActualExecutions'), ActualLogicalReads: attr(el, 'ActualLogicalReads')
-      }));
+      result.threadRows = counters.map(el => Object.fromEntries(Array.from(el.attributes, a => [a.name, a.value])));
       return result;
     }
 
@@ -652,20 +633,24 @@
     function extractSpillMemory(relop) {
       const details = ['HashSpillDetails', 'SortSpillDetails'].flatMap(tag => directWithin(relop, tag));
       if (!details.length) return null;
-      const values = key => details.filter(el => el.hasAttribute(key)).map(el => num(attr(el, key)));
+      const values = key => details.map(el => numberAttr(el, key));
       const granted = values('GrantedMemoryKb'), used = values('UsedMemoryKb'), reads = values('ReadsFromTempDb'), writes = values('WritesToTempDb');
       return {
-        grantedMemoryKb: granted.length ? Math.max(...granted) : null,
-        usedMemoryKb: used.length ? Math.max(...used) : null,
-        readsFromTempDb: reads.length ? reads.reduce((sum, value) => sum + value, 0) : null,
-        writesToTempDb: writes.length ? writes.reduce((sum, value) => sum + value, 0) : null
+        grantedMemoryKb: granted.every(Number.isFinite) ? Math.max(...granted) : null,
+        usedMemoryKb: used.every(Number.isFinite) ? Math.max(...used) : null,
+        readsFromTempDb: completeSum(reads),
+        writesToTempDb: completeSum(writes)
       };
     }
 
     function parseNode(relop, path, parent = null) {
       const runtime = runtimeAggregate(relop);
       const outputs = directWithin(relop, 'OutputList').flatMap(out => children(out, 'ColumnReference')).map(formatColumn).filter(Boolean);
-      const defined = directWithin(relop, 'DefinedValue').flatMap(v => all(v, 'ColumnReference').filter(c => nearestAncestor(c, 'RelOp') === relop)).map(formatColumn).filter(Boolean);
+      const defined = directWithin(relop, 'DefinedValue').flatMap(value => {
+        const target = value.firstElementChild;
+        if (lname(target) === 'ColumnReference') return [target];
+        return lname(target) === 'ValueVector' ? children(target, 'ColumnReference') : [];
+      }).map(formatColumn).filter(Boolean);
       const object = directWithin(relop, 'Object')[0] || null;
       const physical = attr(relop, 'PhysicalOp', attr(relop, 'LogicalOp', 'RelOp'));
       const node = {
@@ -673,15 +658,15 @@
         nodeId: attr(relop, 'NodeId', path),
         physical,
         logical: attr(relop, 'LogicalOp'),
-        estimatedRows: num(attr(relop, 'EstimateRows')),
-        estimatedRowsRead: attr(relop, 'EstimatedRowsRead') ? num(attr(relop, 'EstimatedRowsRead')) : null,
-        estimatedCost: num(attr(relop, 'EstimatedTotalSubtreeCost')),
-        estimateCPU: num(attr(relop, 'EstimateCPU')),
-        estimateIO: num(attr(relop, 'EstimateIO')),
-        avgRowSize: num(attr(relop, 'AvgRowSize')),
-        tableCardinality: attr(relop, 'TableCardinality') ? num(attr(relop, 'TableCardinality')) : null,
-        estimateRebinds: num(attr(relop, 'EstimateRebinds')),
-        estimateRewinds: num(attr(relop, 'EstimateRewinds')),
+        estimatedRows: numberAttr(relop, 'EstimateRows'),
+        estimatedRowsRead: numberAttr(relop, 'EstimatedRowsRead'),
+        estimatedCost: numberAttr(relop, 'EstimatedTotalSubtreeCost'),
+        estimateCPU: numberAttr(relop, 'EstimateCPU'),
+        estimateIO: numberAttr(relop, 'EstimateIO'),
+        avgRowSize: numberAttr(relop, 'AvgRowSize'),
+        tableCardinality: numberAttr(relop, 'TableCardinality'),
+        estimateRebinds: numberAttr(relop, 'EstimateRebinds'),
+        estimateRewinds: numberAttr(relop, 'EstimateRewinds'),
         parallel: bool(attr(relop, 'Parallel')),
         estimatedMode: attr(relop, 'EstimatedExecutionMode'),
         runtime,
@@ -704,22 +689,18 @@
         duplicateGroup: null,
         hiddenAsSubplan: false
       };
-      node.children = directChildRelOps(relop).map((child, i) => parseNode(child, `${path}.${i}`, node));
+      node.children = directWithin(relop, 'RelOp').map((child, i) => parseNode(child, `${path}.${i}`, node));
       node.subtreeSize = 1 + node.children.reduce((s, c) => s + c.subtreeSize, 0);
-      node.selfCost = Math.max(0, node.estimatedCost - node.children.reduce((s, c) => s + c.estimatedCost, 0));
-      node.elapsed = runtime?.hasElapsed ? runtime.ActualElapsedms : null;
-      const childCriticalElapsed = Math.max(0, ...node.children.map(child => child.subtreeElapsedEstimate));
-      const executionMode = (runtime?.ActualExecutionMode || node.estimatedMode || 'Row').toLowerCase();
-      if (node.elapsed === null) {
-        node.selfTime = null;
-        node.subtreeElapsedEstimate = childCriticalElapsed;
-      } else if (executionMode === 'batch') {
-        node.selfTime = node.elapsed;
-        node.subtreeElapsedEstimate = node.elapsed + childCriticalElapsed;
-      } else {
-        node.selfTime = Math.max(0, node.elapsed - childCriticalElapsed);
-        node.subtreeElapsedEstimate = Math.max(node.elapsed, childCriticalElapsed);
-      }
+      const childCost = node.children.length ? completeSum(node.children.map(child => child.estimatedCost)) : 0;
+      node.selfCost = node.estimatedCost !== null && childCost !== null && node.estimatedCost >= childCost ? node.estimatedCost - childCost : null;
+      node.estimatedExecutions = completeSum([1, node.estimateRebinds, node.estimateRewinds]);
+      const scan = children(relop, 'IndexScan')[0];
+      node.filteredLookup = Boolean(scan && (bool(attr(scan,'Lookup')) || /^(Key|RID) Lookup$/.test(physical)) && children(scan,'Predicate').length);
+      // At a lookup with a residual predicate EstimateRows can already cover all executions.
+      node.totalEstimatedRows = node.filteredLookup ? node.estimatedRows
+        : node.estimatedExecutions !== null && node.estimatedRows !== null ? node.estimatedExecutions * node.estimatedRows : null;
+      node.totalEstimatedRowsRead = node.estimatedExecutions !== null && node.estimatedRowsRead !== null ? node.estimatedExecutions * node.estimatedRowsRead : null;
+      node.elapsed = runtime?.ActualElapsedms ?? null;
       return node;
     }
 
@@ -765,7 +746,7 @@
     function statementForPlan(planEl, index, batchText = '') {
       const stmt = nearestStatement(planEl);
       const queryPlan = planEl;
-      const topRelOps = all(queryPlan, 'RelOp').filter(r => nearestAncestor(r, 'QueryPlan') === queryPlan && !nearestAncestor(r, 'RelOp'));
+      const topRelOps = directWithin(queryPlan, 'RelOp');
       const roots = topRelOps.map((r, i) => parseNode(r, `s${index}.r${i}`));
       const queryTimeStatsEl = children(queryPlan, 'QueryTimeStats')[0] || null;
       const memoryGrantEl = children(queryPlan, 'MemoryGrantInfo')[0] || null;
@@ -775,13 +756,13 @@
         text: stmt ? attr(stmt, 'StatementText') : '',
         batchText,
         id: stmt ? attr(stmt, 'StatementId', String(index + 1)) : String(index + 1),
-        subtreeCost: stmt ? num(attr(stmt, 'StatementSubTreeCost')) : (roots[0]?.estimatedCost || 0),
+        subtreeCost: numberAttr(stmt, 'StatementSubTreeCost') ?? roots[0]?.estimatedCost,
         roots,
         queryPlan: Object.fromEntries(Array.from(queryPlan.attributes).map(a => [a.name, a.value])),
         queryTimeStats: queryTimeStatsEl ? Object.fromEntries(Array.from(queryTimeStatsEl.attributes).map(a => [a.name,a.value])) : {},
         memoryGrant: memoryGrantEl ? Object.fromEntries(Array.from(memoryGrantEl.attributes).map(a => [a.name,a.value])) : {},
         waitStats: extractWaitStats(queryPlan),
-        optimizerStats: first(queryPlan, 'OptimizerStatsUsage') ? all(first(queryPlan, 'OptimizerStatsUsage'),'StatisticsInfo').map(el => Object.fromEntries(Array.from(el.attributes).map(a => [a.name,a.value]))) : [],
+        optimizerStats: children(queryPlan, 'OptimizerStatsUsage').flatMap(group => children(group, 'StatisticsInfo')).map(el => Object.fromEntries(Array.from(el.attributes).map(a => [a.name,a.value]))),
         missingIndexes: extractMissingIndexes(queryPlan),
         subplans: []
       };
@@ -795,15 +776,15 @@
         const type = attr(wait, 'WaitType').trim();
         if (!type) return;
         const total = totals.get(type) || { type, waitTimeMs: 0, waitCount: 0 };
-        total.waitTimeMs += num(attr(wait, 'WaitTimeMs'));
-        total.waitCount += num(attr(wait, 'WaitCount'));
+        total.waitTimeMs = completeSum([total.waitTimeMs, numberAttr(wait, 'WaitTimeMs')]);
+        total.waitCount = completeSum([total.waitCount, numberAttr(wait, 'WaitCount')]);
         totals.set(type, total);
       });
       return Array.from(totals.values()).sort((a, b) => b.waitTimeMs - a.waitTimeMs || b.waitCount - a.waitCount || a.type.localeCompare(b.type));
     }
 
     function extractMissingIndexes(queryPlan) {
-      return all(queryPlan, 'MissingIndexGroup').map(group => ({
+      return directWithin(queryPlan, 'MissingIndexGroup').map(group => ({
         impact: attr(group, 'Impact'),
         indexes: children(group, 'MissingIndex').map(idx => ({
           table: ['Database','Schema','Table'].map(k => attr(idx,k)).filter(Boolean).join('.'),
@@ -818,7 +799,7 @@
       if (error) throw new Error(t('xmlParseError', { details: shortText(error.textContent, 180) }));
       const root = xml.documentElement;
       if (!root || lname(root) !== 'ShowPlanXML') throw new Error(t('expectedShowPlan'));
-      const queryPlans = all(xml, 'QueryPlan').filter(q => !nearestAncestor(q, 'QueryPlan'));
+      const queryPlans = all(xml, 'QueryPlan');
       const statementEls = Array.from(xml.getElementsByTagNameNS('*','*')).filter(el => lname(el).startsWith('Stmt'));
       const batches = all(xml, 'Batch').filter(batch => !nearestAncestor(batch, 'Batch'));
       const batchTexts = new Map(batches.map(batch => [batch, statementEls
@@ -834,27 +815,21 @@
         if (ownedPlans.length) {
           ownedPlans.forEach(q => statements.push(statementForPlan(q, statements.length, batchTextFor(stmt))));
         } else {
-          statements.push({ index: statements.length, type: attr(stmt,'StatementType',lname(stmt).replace(/^Stmt/,'')), text: attr(stmt,'StatementText'), batchText: batchTextFor(stmt), id: attr(stmt,'StatementId',String(statements.length+1)), subtreeCost: num(attr(stmt,'StatementSubTreeCost')), roots: [], queryPlan:{}, queryTimeStats:{}, memoryGrant:{}, waitStats:[], optimizerStats:[], missingIndexes:[], subplans:[] });
+          statements.push({ index: statements.length, type: attr(stmt,'StatementType',lname(stmt).replace(/^Stmt/,'')), text: attr(stmt,'StatementText'), batchText: batchTextFor(stmt), id: attr(stmt,'StatementId',String(statements.length+1)), subtreeCost: numberAttr(stmt,'StatementSubTreeCost'), roots: [], queryPlan:{}, queryTimeStats:{}, memoryGrant:{}, waitStats:[], optimizerStats:[], missingIndexes:[], subplans:[] });
         }
       });
       queryPlans.filter(q => !nearestStatement(q)).forEach(q => statements.push(statementForPlan(q, statements.length, looseText)));
       if (!statements.length) throw new Error(t('noStatements'));
-      const completeSum = values => values.length && values.every(value => value !== null) ? values.reduce((sum, value) => sum + value, 0) : null;
-      const executionTimeMs = completeSum(statements.map(statement => optionalNumber(statement.queryTimeStats.ElapsedTime)));
-      const compileTimeMs = completeSum(statements.map(statement => optionalNumber(statement.queryPlan.CompileTime)));
-      const memoryPeaks = statements.map(statement => optionalNumber(statement.memoryGrant.MaxUsedMemory)).filter(value => value !== null);
+      statements.forEach(s => {
+        s.actual = Object.keys(s.queryTimeStats).length > 0 || s.waitStats.length > 0 || optionalNumber(s.memoryGrant.MaxUsedMemory) > 0 || flatten(s.roots).some(n => n.runtime);
+      });
       const plan = {
         name: fileName.replace(/\.(sqlplan|sqplan|xml)$/i, ''),
         version: attr(root, 'Version'),
         build: attr(root, 'Build'),
         statements,
         nodeCount: statements.reduce((sum,s) => sum + flatten(s.roots).length, 0),
-        actual: statements.some(s => optionalNumber(s.queryTimeStats.ElapsedTime) !== null || flatten(s.roots).some(n => n.runtime)),
-        summary: {
-          executionTimeMs,
-          compileTimeMs,
-          peakMemoryKb: memoryPeaks.length ? Math.max(...memoryPeaks) : null
-        }
+        actual: statements.some(s => s.actual)
       };
       return plan;
     }
@@ -971,6 +946,12 @@
 
     function renderAll() {
       renderHeader();
+      const statement = currentStatement();
+      const queryText = statement.batchText || statement.text;
+      const meaningfulQuery = Boolean(queryText && !/^Statement\d+$/i.test(queryText.trim()));
+      els.queryBtn.disabled = !meaningfulQuery;
+      els.queryBtn.textContent = meaningfulQuery ? t('showQuery') : t('queryUnavailable');
+      els.queryBtn.title = meaningfulQuery ? shortText(queryText,240) : t('queryUnavailable');
       renderTabs();
       renderTree();
       renderGraph();
@@ -980,15 +961,17 @@
 
     function renderHeader() {
       const p = state.plan;
+      const s = currentStatement();
       els.planTitle.textContent = p.name;
       els.planTitle.title = p.name;
-      els.planMeta.innerHTML = `${esc(p.actual ? t('actualPlan') : t('estimatedPlan'))} · ${p.statements.length} ${esc(t('statementsShort'))} · ${p.nodeCount} ${esc(t('nodesShort'))}${p.build ? ` · <span title="${esc(t('buildHint'))}">${esc(t('sqlServerBuild'))} ${esc(p.build)}</span>` : ''}`;
+      els.planMeta.innerHTML = `${esc(s.actual ? t('actualPlan') : t('estimatedPlan'))} · ${p.statements.length} ${esc(t('statementsShort'))} · ${p.nodeCount} ${esc(t('nodesShort'))}${p.build ? ` · <span title="${esc(t('buildHint'))}">${esc(t('sqlServerBuild'))} ${esc(p.build)}</span>` : ''}`;
       const stats = [
-        [t('totalExecutionTime'), p.summary.executionTimeMs === null ? null : formatMs(p.summary.executionTimeMs), t('totalExecutionTimeHint')],
-        [t('planningTime'), p.summary.compileTimeMs === null ? null : formatMs(p.summary.compileTimeMs), t('planningTimeHint')],
-        [t('peakQueryMemory'), p.summary.peakMemoryKb === null ? null : formatBytes(p.summary.peakMemoryKb), t('peakQueryMemoryHint')]
-      ].filter(([,value]) => value !== null);
-      els.planStats.innerHTML = stats.map(([label,value,title]) => `<span class="plan-stat"${title ? ` title="${esc(title)}"` : ''}><b>${esc(label)}:</b> ${esc(value)}</span>`).join('');
+        [t('totalExecutionTime'), s.queryTimeStats.ElapsedTime, formatMs, 'QueryTimeStats.ElapsedTime (ms)'],
+        ['CPU', s.queryTimeStats.CpuTime, formatMs, 'QueryTimeStats.CpuTime (ms)'],
+        [t('planningTime'), s.queryPlan.CompileTime, formatMs, 'QueryPlan.CompileTime (ms)'],
+        [t('peakQueryMemory'), s.actual ? s.memoryGrant.MaxUsedMemory : null, formatBytes, 'MemoryGrantInfo.MaxUsedMemory (KB)']
+      ].filter(([,value]) => optionalNumber(value) !== null);
+      els.planStats.innerHTML = stats.map(([label,value,format,source]) => `<span class="plan-stat" title="${esc(source)} = ${esc(value)}"><b>${esc(label)}:</b> ${esc(format(value))}</span>`).join('');
     }
 
     function beginPlanRename() {
@@ -1053,6 +1036,7 @@
 
     function rowsBarSegments(estimated, actual, maximum, severity) {
       const width = value => Math.min(100, Math.max(0, 100 * value / maximum));
+      if (estimated === null) return actual === null ? '' : `<span class="rows-segment rows-actual severity-${severity}" data-series="actual" style="left:0;width:${width(actual)}%"></span>`;
       const estimateWidth = width(estimated);
       if (actual === null) return `<span class="rows-segment rows-estimate severity-${severity}" data-series="estimate" style="left:0;width:${estimateWidth}%"></span>`;
       const actualWidth = width(actual);
@@ -1091,25 +1075,19 @@
     function renderRowStats(statement) {
       if (!statement?.roots?.length) return '';
       const nodes = flatten(statement.roots);
-      const completeSum = values => values.length && values.every(value => value !== null) ? values.reduce((sum, value) => sum + value, 0) : null;
-      const availableSum = values => {
-        const available = values.filter(value => value !== null);
-        return available.length ? available.reduce((sum, value) => sum + value, 0) : null;
-      };
       const stats = [
-        { key:'output', label:t('queryOutputRows'), hint:t('queryOutputRowsHint'), estimated:statement.roots.reduce((sum,node)=>sum+node.estimatedRows,0), actual:completeSum(statement.roots.map(actualRowsPerExecution)) },
-        { key:'processed', label:t('operatorProcessedRows'), hint:t('operatorProcessedRowsHint'), estimated:nodes.reduce((sum,node)=>sum+node.estimatedRows,0), actual:availableSum(nodes.map(actualRowsPerExecution)) }
+        { key:'output', label:t('queryOutputRows'), hint:t('queryOutputRowsHint'), estimated:completeSum(statement.roots.map(n => n.totalEstimatedRows)), actual:counterSum(statement.roots.map(n => n.runtime?.ActualRows)) },
+        { key:'processed', label:t('operatorProcessedRows'), hint:t('operatorProcessedRowsHint'), estimated:completeSum(nodes.map(n => n.totalEstimatedRows)), actual:counterSum(nodes.map(n => n.runtime?.ActualRows)) }
       ];
-      const readEstimate = availableSum(nodes.map(node => node.estimatedRowsRead));
-      const readActual = availableSum(nodes.map(actualRowsReadPerExecution));
-      if (readEstimate !== null || readActual !== null) stats.push({ key:'read', label:t('operatorReadRows'), hint:t('operatorReadRowsHint'), estimated:readEstimate, actual:readActual });
+      const readers = nodes.filter(n => n.estimatedRowsRead !== null || n.runtime?.threadRows.some(row => 'ActualRowsRead' in row));
+      if (readers.length) stats.push({ key:'read', label:t('operatorReadRows'), hint:t('operatorReadRowsHint'), estimated:completeSum(readers.map(n => n.totalEstimatedRowsRead)), actual:counterSum(readers.map(n => n.runtime?.ActualRowsRead)) });
       const maximum = Math.max(...stats.flatMap(stat => [stat.estimated || 0, stat.actual || 0]), 0.0000001);
       const scale = (kind, value, label) => {
         const width = value === null ? 0 : Math.min(100, Math.max(0, 100 * value / maximum));
-        return `<div class="wait-scale rows-${kind}" title="${esc(label)}: ${esc(formatRowsText(value))}">${value===null?'':`<span class="wait-scale-fill" style="width:${width}%"></span>`}<span class="wait-scale-value">${formatRowsHtml(value)}</span></div>`;
+        return `<div class="wait-scale rows-${kind}" title="${esc(label)}: ${esc(exactNumber(value))}">${value===null?'':`<span class="wait-scale-fill" style="width:${width}%"></span>`}<span class="wait-scale-value">${formatRowsHtml(value)}</span></div>`;
       };
       const rows = stats.map(stat => `<div class="wait-row" data-row-stat="${stat.key}" style="--depth:2"><div class="wait-name wait-stat-name" tabindex="0" data-tip="${esc(stat.hint)}" title="${esc(stat.hint)}">${esc(stat.label)}</div><div class="wait-metrics">${scale('estimate',stat.estimated,t('estimate'))}${scale('actual',stat.actual,t('actual'))}</div></div>`).join('');
-      return `<section class="wait-tree rows-stats-tree" aria-label="${esc(t('stats'))}"><div class="wait-row wait-heading" style="--depth:0"><div class="wait-name">${esc(t('stats'))}</div><div class="wait-metrics"></div></div><div class="wait-row wait-heading" style="--depth:1"><div class="wait-name">RunTimeInformation</div><div class="wait-metrics"><span class="wait-metric-label">${esc(t('estimate'))}</span><span class="wait-metric-label time">${esc(t('actual'))}</span></div></div>${rows}</section>`;
+      return `<section class="wait-tree rows-stats-tree" aria-label="${esc(t('stats'))}"><div class="wait-row wait-heading" style="--depth:0"><div class="wait-name">${esc(t('stats'))}</div><div class="wait-metrics"></div></div><div class="wait-row wait-heading" style="--depth:1"><div class="wait-name">${esc(t('allExecutions'))}</div><div class="wait-metrics"><span class="wait-metric-label">${esc(t('estimate'))}</span><span class="wait-metric-label time">${esc(t('actual'))}</span></div></div>${rows}</section>`;
     }
 
     function renderMemoryGrantInfo(statement) {
@@ -1136,6 +1114,7 @@
 
     function renderTree() {
       const s = currentStatement();
+      $$('#metricSwitch button', els.metricSwitch).forEach(b => b.classList.toggle('active', b.dataset.metric === state.metric));
       els.expandAllBtn.disabled = state.collapsedIds.size === 0;
       const timeStats = state.metric === 'time' ? renderTimeStats(s) : '';
       const rowStats = state.metric === 'rows' ? renderRowStats(s) : '';
@@ -1147,48 +1126,47 @@
       }
       const allNodes = flatten(s.roots);
       const nodes = visibleTreeNodes(s.roots);
-      const timeMissing = state.metric === 'time' && !allNodes.some(n => n.runtime?.hasElapsed);
-      if (state.metric === 'time') els.metricNotice.innerHTML = `${timeMissing?`<span>${esc(t('timeUnavailable'))}</span>`:''}<span class="rows-legend"><span><i class="metric-dot" style="background:#246653"></i>${esc(t('actualTime'))}</span><span><i class="metric-dot" style="background:var(--time)"></i>${esc(t('exclusiveTime'))}</span></span>`;
+      const timeMissing = state.metric === 'time' && !allNodes.some(n => n.elapsed !== null);
+      if (state.metric === 'time') els.metricNotice.textContent = t(timeMissing ? 'timeUnavailable' : 'actualTime');
       else if (state.metric === 'rows') els.metricNotice.innerHTML = `<span class="rows-legend"><span><i class="metric-dot" style="background:#4fd0a4"></i>${esc(t('closeShort'))}</span><span><i class="metric-dot" style="background:#fddb61"></i>${esc(t('rowSeverity2'))}</span><span><i class="metric-dot" style="background:#ee8800"></i>${esc(t('rowSeverity3'))}</span><span><i class="metric-dot" style="background:#ff5964"></i>${esc(t('rowSeverity4'))}</span></span>`;
       else if (state.metric === 'memory') els.metricNotice.innerHTML = `<span class="rows-legend"><span><i class="metric-dot" style="background:#554779"></i>${esc(t('grantedMemory'))}</span><span><i class="metric-dot" style="background:var(--memory)"></i>${esc(t('usedMemory'))}</span><span>${esc(t('tempDbReadsWrites'))}</span></span>`;
       else els.metricNotice.textContent = '';
       const maximum = state.metric === 'rows'
-        ? Math.max(...allNodes.flatMap(n => [n.estimatedRows, actualRowsPerExecution(n) || 0]), 0.0000001)
+        ? Math.max(...allNodes.flatMap(n => [n.totalEstimatedRows, n.runtime?.ActualRows ?? 0]), 0.0000001)
         : state.metric === 'time'
-          ? Math.max(...allNodes.flatMap(n => [n.runtime?.hasElapsed ? n.runtime.ActualElapsedms : 0, n.selfTime || 0]), 0.0000001)
+          ? Math.max(...allNodes.map(n => n.elapsed), 0.0000001)
           : state.metric === 'memory'
             ? 1
         : Math.max(...s.roots.map(r => metricValues(r).subtree || 0), ...allNodes.map(n => metricValues(n).subtree || 0), 0.0000001);
       const rows = nodes.map(n => {
         if (state.metric === 'rows') {
-          const estimated = n.estimatedRows;
-          const hasActual = Boolean(n.runtime?.hasRows);
-          const actual = hasActual ? actualRowsPerExecution(n) : null;
+          const estimated = n.totalEstimatedRows;
+          const actual = n.runtime?.ActualRows ?? null;
           const estimate = estimateInfo(n);
-          const severity = estimate?.severity || 0;
-          const accuracyText = actual === null ? t('noActualRows') : t(actual > estimated ? 'underestimated' : actual < estimated ? 'overestimated' : 'closeEstimate');
+          const severity = estimate?.severity ?? 'unknown';
+          const accuracyText = estimate ? t(actual > estimated ? 'underestimated' : actual < estimated ? 'overestimated' : 'closeEstimate') : '';
           return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
             ${treeToggle(n)}
             <div class="tree-name"><span class="tree-op">${n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
-            <div class="tree-metrics"><div class="tree-bar" title="${esc(t('estimate'))}: ${esc(formatRowsText(estimated))}; ${esc(t('actual'))}: ${esc(formatRowsText(actual))}. ${esc(accuracyText)}">${rowsBarSegments(estimated,actual,maximum,severity)}</div>
-            <div class="tree-value" title="${esc(t('estimate'))} / ${esc(t('actual'))}">${formatRowsHtml(estimated)} / ${formatRowsHtml(actual)}</div></div>
+            <div class="tree-metrics"><div class="tree-bar" title="${esc(t('rowsEstimateActual'))}: ${esc(exactNumber(estimated))} / ${esc(exactNumber(actual))}. ${esc(accuracyText)}">${rowsBarSegments(estimated,actual,maximum,severity)}</div>
+            <div class="tree-value" title="${esc(exactNumber(estimated))} / ${esc(exactNumber(actual))}">${formatRowsHtml(estimated)} / ${formatRowsHtml(actual)}</div></div>
           </div>`;
         }
         if (state.metric === 'time') {
-          const hasElapsed=Boolean(n.runtime?.hasElapsed),hasCurrent=n.selfTime!==null;
-          const elapsed=hasElapsed?n.runtime.ActualElapsedms:null,current=n.selfTime;
-          const elapsedWidth=hasElapsed?Math.min(100,100*elapsed/maximum):0,currentWidth=hasCurrent?Math.min(100,100*current/maximum):0;
+          const elapsed = n.elapsed;
+          const elapsedWidth = elapsed === null ? 0 : 100 * elapsed / maximum;
           return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
             ${treeToggle(n)}
             <div class="tree-name"><span class="tree-op">${n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
-            <div class="tree-metrics"><div class="tree-bar" title="${esc(t('actualTime'))}: ${esc(formatMs(elapsed))}; ${esc(t('exclusiveTime'))}: ${esc(formatMs(current))}">${hasElapsed?`<span class="time-elapsed" data-series="elapsed" style="width:${elapsedWidth}%"></span>`:''}${hasCurrent?`<span class="time-current" data-series="current" style="width:${currentWidth}%"></span>`:''}</div>
-            <div class="tree-value" title="${esc(t('exclusiveTime'))}">${esc(formatMs(current))}</div></div>
+            <div class="tree-metrics"><div class="tree-bar" title="${esc(t('actualTime'))} (ms): ${esc(exactNumber(elapsed))}">${elapsed !== null ? `<span class="time-elapsed" data-series="elapsed" style="width:${elapsedWidth}%"></span>` : ''}</div>
+            <div class="tree-value" title="${esc(t('actualTime'))}">${esc(formatMs(elapsed))}</div></div>
           </div>`;
         }
         if (state.metric === 'memory') {
           const memory=n.spillMemory,hasGranted=memory?.grantedMemoryKb!==null&&memory?.grantedMemoryKb!==undefined,hasUsed=memory?.usedMemoryKb!==null&&memory?.usedMemoryKb!==undefined;
           const granted=hasGranted?memory.grantedMemoryKb:null,used=hasUsed?memory.usedMemoryKb:null;
-          const grantedWidth=hasGranted&&granted>0?100:0,usedWidth=hasUsed&&used>0?Math.min(100,100*used/Math.max(granted||0,used,0.0000001)):0;
+          const memoryScale = Math.max(granted || 0, used || 0, 0.0000001);
+          const grantedWidth = 100 * (granted || 0) / memoryScale, usedWidth = 100 * (used || 0) / memoryScale;
           const reads=memory?.readsFromTempDb,writes=memory?.writesToTempDb;
           const value=memory?`${reads===null?t('missing'):formatNumber(reads)} / ${writes===null?t('missing'):formatNumber(writes)}`:`${t('missing')} / ${t('missing')}`;
           const title=memory?`${t('grantedMemory')}: ${hasGranted?formatBytes(granted):t('missing')}; ${t('usedMemory')}: ${hasUsed?formatBytes(used):t('missing')}`:t('memoryUnavailable');
@@ -1215,7 +1193,6 @@
       const waitWidth = state.metric === 'time' && s.waitStats?.length ? 270 + Math.max(...s.waitStats.map(wait => wait.type.length)) * 7 : 0;
       const contentWidth = Math.max(operatorWidth, waitWidth);
       els.tree.innerHTML = `<div class="tree-content" style="width:${contentWidth}px">${timeStats}${rowStats}${memoryGrantInfo}${rows}</div>`;
-      $$('#metricSwitch button', els.metricSwitch).forEach(b => b.classList.toggle('active', b.dataset.metric === state.metric));
     }
 
     function layoutGraph(statement) {
@@ -1291,7 +1268,8 @@
       const subplans = [];
       const zoneGap = 30, zonePadX = 50, zoneHeader = 52, zoneBottomPad = 28, maxAnchorShift = 220;
       const zoneSpecs = statement.subplans.map(sp => {
-        const layout = tidySubtree(sp.root,node=>node.children);
+        const instance = sp.calls.find(call => state.selectedId === call.id || state.selectedId?.startsWith(call.id + '.')) || sp.root;
+        const layout = tidySubtree(instance,node=>node.children);
         const minX = Math.min(...layout.entries.map(entry => entry.x-halfCard));
         const maxX = Math.max(...layout.entries.map(entry => entry.x+halfCard));
         const maxDepth = Math.max(...layout.entries.map(entry => entry.depth));
@@ -1299,7 +1277,7 @@
         const height = zoneHeader+maxDepth*levelStep+cardMaxH+zoneBottomPad;
         const callCenters = sp.calls.map(call => call._layout ? call._layout.x+cardW/2 : null).filter(value => value !== null);
         const preferredCenter = callCenters.length ? (Math.min(...callCenters)+Math.max(...callCenters))/2 : (mainBounds.right+padX)/2;
-        return {sp,layout,nodes:flatten([sp.root]),width,height,preferredCenter,desiredX:Math.max(24,preferredCenter-width/2)};
+        return {sp,layout,nodes:flatten([instance]),width,height,preferredCenter,desiredX:Math.max(24,preferredCenter-width/2)};
       }).sort((a,b) => a.desiredX-b.desiredX);
       const rows = [];
       const freePosition = (row, spec) => {
@@ -1342,12 +1320,12 @@
     }
 
     function nodeCard(n, pos, sub = false, executionTime = 0) {
-      const actualRows = actualRowsPerExecution(n);
+      const actualRows = n.runtime?.ActualRows ?? null;
       const subtitle = n.objectLabel || (n.expressions[0] ? shortText(n.expressions[0],70) : n.logical);
       const flags = [
         n.warnings.length?`<span class="flag warn" tabindex="0" data-tip="${esc(t('flagWarning'))}" title="${esc(t('flagWarning'))}" aria-label="${esc(t('flagWarning'))}">!</span>`:'',
         n.parallel?`<span class="flag parallel" tabindex="0" data-tip="${esc(t('flagParallel'))}" title="${esc(t('flagParallel'))}" aria-label="${esc(t('flagParallel'))}">∥</span>`:'',
-        (n.estimatedMode==='Batch'||n.runtime?.ActualExecutionMode==='Batch')?`<span class="flag batch" tabindex="0" data-tip="${esc(t('flagBatch'))}" title="${esc(t('flagBatch'))}" aria-label="${esc(t('flagBatch'))}">B</span>`:''
+        ((n.runtime?.ActualExecutionMode || n.estimatedMode)==='Batch')?`<span class="flag batch" tabindex="0" data-tip="${esc(t('flagBatch'))}" title="${esc(t('flagBatch'))}" aria-label="${esc(t('flagBatch'))}">B</span>`:''
       ].join('');
       const call = !sub && n.duplicateGroup;
       const subplanName = n.duplicateGroup ? t('reusableSubplan',{number:n.duplicateGroup.number}) : '';
@@ -1355,8 +1333,8 @@
       return `<article class="node-card ${n.id===state.selectedId?'selected expanded':''} ${n.warnings.length?'warning':''} ${call?'call-node':''}" data-id="${esc(n.id)}" data-node-id="${esc(n.nodeId)}" data-subplan="${sub}" style="left:${visualX}px;top:${pos.y}px" title="${esc(t('clickNode'))}">
         <div class="node-top"><div class="node-title">${call?'↗ ':''}${esc(call ? subplanName : n.physical)}</div><div class="node-id">${performanceBadges(n,executionTime)}<span>#${esc(n.nodeId)}</span></div></div>
         <div class="node-subtitle">${esc(call ? n.physical + (subtitle?' · '+subtitle:'') : subtitle || n.logical || '—')}</div><div class="node-flags">${flags}</div>
-        <div class="node-stats"><div class="stat"><div class="stat-label">${esc(t('rowsEstimateActual'))}</div><div class="stat-value">${formatRowsHtml(n.estimatedRows)} / ${formatRowsHtml(actualRows)}</div></div><div class="stat"><div class="stat-label">${esc(t('timeCost'))}</div><div class="stat-value">${formatMs(n.selfTime)} / ${formatNumber(n.selfCost)}</div></div></div>
-        <div class="node-expanded"><div class="expanded-grid"><div class="expanded-item"><b>${esc(t('actualCpuTime'))}</b><span>${n.runtime?.hasCPU?formatMs(n.runtime.ActualCPUms):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('logicalReads'))}</b><span>${n.runtime?formatNumber(n.runtime.ActualLogicalReads):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('executions'))}</b><span>${n.runtime?formatNumber(n.runtime.ActualExecutions):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('outputColumns'))}</b><span>${formatNumber(n.outputs.length)}</span></div></div></div>
+        <div class="node-stats"><div class="stat"><div class="stat-label">${esc(t('rowsEstimateActual'))}</div><div class="stat-value" title="${esc(exactNumber(n.totalEstimatedRows))} / ${esc(exactNumber(actualRows))}">${formatRowsHtml(n.totalEstimatedRows)} / ${formatRowsHtml(actualRows)}</div></div><div class="stat"><div class="stat-label">${esc(t('timeCost'))}</div><div class="stat-value" title="ActualElapsedms: ${esc(exactNumber(n.elapsed))} · ${esc(t('selfCost'))}: ${esc(formatNumber(n.selfCost))}">${formatMs(n.elapsed)} / ${formatNumber(n.selfCost)}</div></div></div>
+        <div class="node-expanded"><div class="expanded-grid"><div class="expanded-item"><b>${esc(t('actualCpuTime'))}</b><span>${formatMs(n.runtime?.ActualCPUms)}</span></div><div class="expanded-item"><b>${esc(t('logicalReads'))}</b><span>${n.runtime?formatNumber(n.runtime.ActualLogicalReads):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('executions'))}</b><span>${n.runtime?formatNumber(n.runtime.ActualExecutions):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('outputColumns'))}</b><span>${formatNumber(n.outputs.length)}</span></div></div></div>
       </article>`;
     }
 
@@ -1389,7 +1367,7 @@
         els.graph.style.width='100%'; els.graph.style.height='100%'; updateGraphViewport(); return;
       }
       const layout = state.layout = layoutGraph(s);
-      const executionTime = statementExecutionTime(s);
+      const executionTime = optionalNumber(s.queryTimeStats.ElapsedTime);
       const edges=[];
       layout.mainNodes.forEach(n => {
         if(n.parent && layout.mainNodes.includes(n.parent) && !n.parent.duplicateGroup) edges.push(`<path class="edge" d="${edgePath(n.parent._layout,n._layout,layout.cardW,layout.cardH)}"/>`);
@@ -1397,11 +1375,11 @@
       layout.subplans.forEach(zone => {
         zone.nodes.forEach(n => { if(n.parent && zone.nodes.includes(n.parent)) edges.push(`<path class="edge" d="${edgePath(n.parent._subLayout,n._subLayout,layout.cardW,layout.cardH)}"/>`); });
         zone.sp.calls.forEach(call => {
-          const a=call._layout,b=zone.sp.root._subLayout;
+          const a=call._layout,b=zone.nodes[0]._subLayout;
           if(a) edges.push(`<path class="edge call" d="${edgePath(a,b,layout.cardW,layout.cardH)}"/>`);
         });
       });
-      const zones=layout.subplans.map(z=>`<div class="subplan-zone" data-subplan-zone="${z.sp.number}" style="left:${z.x}px;top:${z.y}px;width:${z.width}px;height:${z.height}px"><div class="subplan-label">↗ ${esc(t('reusableSubplan',{number:z.sp.number}))} · ${z.sp.calls.length} ${esc(t('calls'))}</div></div>`).join('');
+      const zones=layout.subplans.map(z=>`<div class="subplan-zone" data-subplan-zone="${z.sp.number}" style="left:${z.x}px;top:${z.y}px;width:${z.width}px;height:${z.height}px"><div class="subplan-label">↗ ${esc(t('reusableSubplan',{number:z.sp.number}))} · ${z.sp.calls.length} ${esc(t('calls'))} · #${esc(z.nodes[0].nodeId)}</div></div>`).join('');
       const mainCards=layout.mainNodes.map(n=>nodeCard(n,n._layout,false,executionTime)).join('');
       const subCards=layout.subplans.flatMap(z=>z.nodes.map(n=>nodeCard(n,n._subLayout,true,executionTime))).join('');
       els.graph.style.width=layout.width+'px'; els.graph.style.height=layout.height+'px';
@@ -1409,11 +1387,7 @@
       updateGraphViewport();
       const selected=$(`.node-card[data-id="${CSS.escape(state.selectedId || '')}"]`,els.graph);
       if(selected) selected.classList.add('expanded');
-      const queryText = s.batchText || s.text;
-      const meaningfulQuery = Boolean(queryText && !/^Statement\d+$/i.test(queryText.trim()));
-      els.queryBtn.disabled = !meaningfulQuery;
-      els.queryBtn.textContent = meaningfulQuery ? t('showQuery') : t('queryUnavailable');
-      els.queryBtn.title = meaningfulQuery ? shortText(queryText,240) : t('queryUnavailable');
+
     }
 
     function detailRows(entries, formatter = v => v) {
@@ -1445,26 +1419,31 @@
       els.drawerTitle.textContent = n.physical;
       els.drawerSubtitle.textContent = `${n.logical || t('operator')} · NodeId ${n.nodeId}${n.objectLabel?' · '+n.objectLabel:''}`;
       const actual = n.runtime;
-      const actualRows = actualRowsPerExecution(n);
+      const actualRows = n.runtime?.ActualRows ?? null;
       const primary = [
-        [t('estimatedRows'), formatRowsText(n.estimatedRows), formatRowsHtml(n.estimatedRows)], [t('actualRows'), formatRowsText(actualRows), formatRowsHtml(actualRows)],
-        [t('actualRowsAllExecutions'), formatRowsText(actual?.hasRows ? actual.ActualRows : null), formatRowsHtml(actual?.hasRows ? actual.ActualRows : null)],
-        [t('actualTime'), actual?.hasElapsed ? formatMs(actual.ActualElapsedms) : t('missing')], [t('exclusiveTime'), n.selfTime === null ? t('missing') : '≈ ' + formatMs(n.selfTime)], [t('actualCpuTime'), actual?.hasCPU ? formatMs(actual.ActualCPUms) : t('missing')],
-        [t('subtreeCost'), formatNumber(n.estimatedCost)], [t('selfCost'), formatNumber(n.selfCost)],
-        [t('executions'), actual ? formatNumber(actual.ActualExecutions) : t('missing')], [t('mode'), actual?.ActualExecutionMode || n.estimatedMode || 'Row'],
-        [t('actualJoinType'), actual?.ActualJoinType || null]
+        [n.filteredLookup ? 'EstimateRows (XML)' : t('estimatedRows'), exactNumber(n.estimatedRows)],
+        [t('estimatedExecutions'), exactNumber(n.estimatedExecutions)],
+        [t('estimatedTotalRows'), exactNumber(n.totalEstimatedRows)],
+        [t('actualRowsAllExecutions'), exactNumber(actualRows)],
+        [t('actualRowsRead'), exactNumber(actual?.ActualRowsRead)],
+        [t('executions'), exactNumber(actual?.ActualExecutions)],
+        [t('actualTime') + ' (ms)', exactNumber(n.elapsed)],
+        [t('actualCpuTime') + ' (ms)', exactNumber(actual?.ActualCPUms)],
+        [t('subtreeCost'), exactNumber(n.estimatedCost)], [t('selfCost'), formatNumber(n.selfCost)],
+        [t('mode'), actual?.ActualExecutionMode], ['EstimatedExecutionMode', n.estimatedMode],
+        [t('actualJoinType'), actual?.ActualJoinType]
       ];
       const io = actual ? [
-        [t('logicalReads'),formatNumber(actual.ActualLogicalReads)],[t('physicalReads'),formatNumber(actual.ActualPhysicalReads)],[t('readAhead'),formatNumber(actual.ActualReadAheads)],
-        [t('lobLogicalReads'),formatNumber(actual.ActualLobLogicalReads)],[t('lobPhysicalReads'),formatNumber(actual.ActualLobPhysicalReads)],[t('scans'),formatNumber(actual.ActualScans)]
+        [t('logicalReads'),exactNumber(actual.ActualLogicalReads)],[t('physicalReads'),exactNumber(actual.ActualPhysicalReads)],[t('readAhead'),exactNumber(actual.ActualReadAheads)],
+        [t('lobLogicalReads'),exactNumber(actual.ActualLobLogicalReads)],[t('lobPhysicalReads'),exactNumber(actual.ActualLobPhysicalReads)],[t('scans'),exactNumber(actual.ActualScans)]
       ] : [];
-      const estimates = [['Estimate CPU',formatNumber(n.estimateCPU)],['Estimate IO',formatNumber(n.estimateIO)],[t('averageRowSize'),formatNumber(n.avgRowSize)+' B'],[t('estimatedRowsRead'),formatRowsText(n.estimatedRowsRead),formatRowsHtml(n.estimatedRowsRead)],[t('tableCardinality'),formatRowsText(n.tableCardinality),formatRowsHtml(n.tableCardinality)],['Rebinds / Rewinds',`${formatNumber(n.estimateRebinds)} / ${formatNumber(n.estimateRewinds)}`]];
+      const estimates = [['Estimate CPU',exactNumber(n.estimateCPU)],['Estimate IO',exactNumber(n.estimateIO)],[t('averageRowSize') + ' (B)',exactNumber(n.avgRowSize)],[t('estimatedRowsRead'),exactNumber(n.estimatedRowsRead)],[t('tableCardinality'),exactNumber(n.tableCardinality)],['Rebinds / Rewinds',`${exactNumber(n.estimateRebinds)} / ${exactNumber(n.estimateRewinds)}`]];
       const objectRows = Object.entries(n.object);
       const attributeRows = Object.entries(n.attributes).filter(([k]) => !['NodeId','PhysicalOp','LogicalOp','EstimateRows','EstimatedTotalSubtreeCost','EstimateCPU','EstimateIO'].includes(k));
-      const threadTables = actual?.threadRows.map(row=>[[t('thread'),row.Thread],[t('rows'),formatRowsText(row.ActualRows),formatRowsHtml(row.ActualRows)],[t('elapsed'),row.ActualElapsedms?formatMs(row.ActualElapsedms):t('missing')],[t('actualCpuTime'),row.ActualCPUms?formatMs(row.ActualCPUms):t('missing')],[t('logicalReads'),row.ActualLogicalReads||t('missing')]]) || [];
+      const threadTables = actual?.threadRows.map(row => Object.entries(row)) || [];
       const copies = new Map();
       els.drawerBody.innerHTML = `
-        <section class="detail-section">${detailHeading(t('primaryMetrics'),copies,detailTsv(primary))}${detailRows(primary)}${actual?.hasElapsed?`<div class="detail-note">${esc(t('exclusiveTimeExplanation'))}</div>`:''}</section>
+        <section class="detail-section">${detailHeading(t('primaryMetrics'),copies,detailTsv(primary))}${detailRows(primary)}${n.elapsed !== null ?`<div class="detail-note">${esc(t('timingExplanation'))}</div>`:''}</section>
         ${io.length?`<section class="detail-section">${detailHeading(t('ioAndCache'),copies,detailTsv(io))}${detailRows(io)}</section>`:''}
         ${n.warnings.length?`<section class="detail-section">${detailHeading(t('warnings'),copies,n.warnings.join('\n'))}<div class="chip-list">${n.warnings.map(x=>`<span class="chip" style="border-color:#705e2b;color:#f4d77c">${esc(x)}</span>`).join('')}</div></section>`:''}
         ${objectRows.length?`<section class="detail-section">${detailHeading(t('object'),copies,detailTsv(objectRows))}${detailRows(objectRows)}</section>`:''}
@@ -1474,7 +1453,7 @@
         <section class="detail-section">${detailHeading(t('optimizerEstimates'),copies,detailTsv(estimates))}${detailRows(estimates)}</section>
         ${n.spills.length?`<section class="detail-section">${detailHeading('Spill to tempdb',copies,n.spills.map(x=>detailTsv(Object.entries(x))).join('\n\n'))}${n.spills.map(x=>detailRows(Object.entries(x))).join('')}</section>`:''}
         <section class="detail-section">${detailHeading(t('showPlanAttributes'),copies,detailTsv(attributeRows))}${detailRows(attributeRows)}</section>
-        ${threadTables.length>1?`<section class="detail-section">${detailHeading(`${t('threads')} (${threadTables.length})`,copies,threadTables.map(rows=>detailTsv(rows)).join('\n\n'))}${threadTables.map(rows=>detailRows(rows)).join('')}</section>`:''}`;
+        ${threadTables.length?`<section class="detail-section">${detailHeading(`${t('threads')} (${threadTables.length})`,copies,threadTables.map(rows=>detailTsv(rows)).join('\n\n'))}${threadTables.map(rows=>detailRows(rows)).join('')}</section>`:''}`;
       state.detailCopies = copies;
     }
 
@@ -1627,7 +1606,14 @@
       if(!file) return;
       if(file.size > 30*1024*1024) { toast(t('fileTooLarge'),true); return; }
       const displayName = els.planNameInput.value.trim() || file.name;
-      try { await loadXml(await file.text(),displayName,true); }
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        // SSMS exports can be UTF-16. Some UTF-8 exports retain a UTF-16 declaration.
+        const [a, b] = bytes;
+        const encoding = (a === 0xff && b === 0xfe) || (a === 0x3c && b === 0) ? 'utf-16le'
+          : (a === 0xfe && b === 0xff) || (a === 0 && b === 0x3c) ? 'utf-16be' : 'utf-8';
+        await loadXml(new TextDecoder(encoding, {fatal:true}).decode(bytes), displayName, true);
+      }
       catch(err) { toast(err.message || t('openFailed'),true); }
     }
 

@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-30
+
+### Changed
+
+- The graph and Time view show the reported operator elapsed counter. Statement timing, CPU, compilation, and peak used grant follow the active tab.
+- Row comparisons and summaries cover all executions, including parallel workers and rescans. Operator details expose unrounded counts and raw per-thread counters.
+- Similar subtrees display the metrics of the selected instance and identify its root NodeId.
+
+### Fixed
+
+- Missing and partial counters retain their unknown state. Skipped operators no longer trigger row-estimation alerts.
+- UTF-16 SQL Server plan exports open through the file picker and drag-and-drop.
+
 ## [0.3.4] - 2026-08-03
 
 ### Added

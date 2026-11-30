@@ -9,10 +9,10 @@ SSQPE is a self-contained, offline visualizer and analyzer for Microsoft SQL Ser
 - One portable HTML file with no server, build step, CDN, or runtime dependency.
 - Drag-and-drop, file picker, and pasted ShowPlan XML input.
 - Actual and estimated rows, elapsed time, CPU, estimated cost, executions, reads, spills, warnings, predicates, objects, output columns, and per-thread counters.
-- A hierarchical operator list with Time, Cost, and Rows views.
-- A compact contour-packed, top-down, pannable, and zoomable node graph whose cards show current-operator time and cost, with expandable nodes and a lockable details drawer.
-- PEV2-style severity badges for slow operators and row-estimation errors.
-- Structural detection of repeated subtrees, rendered as reusable subplans with call-site links.
+- A hierarchical operator list with Time, Cost, Rows, and Memory views.
+- A compact contour-packed, top-down, pannable, and zoomable node graph whose cards show reported elapsed time and estimated operator cost, with expandable nodes and a lockable details drawer.
+- PEV2-style severity badges for elapsed time relative to the selected statement and errors in total estimated rows.
+- Structural detection of repeated subtrees, grouped by shape. Selecting an instance displays its own NodeIds and runtime counters.
 - Multi-statement plans and statements that do not contain a physical operator tree.
 - English and Russian UI with the selected language remembered locally.
 - Local plan names and browser-only history backed by IndexedDB.
@@ -50,20 +50,25 @@ No web server is required. The HTML file can be copied to an offline workstation
 | Keep details closed | Select **Keep details hidden** in the details drawer |
 | Reset graph position and zoom | Select **Reset view** |
 
-## Severity badges
+## Reading the metrics
 
-SSQPE follows the thresholds used by PEV2 1.23.0:
+The header follows the selected statement. Elapsed time and CPU come from `QueryTimeStats`, compile time from `QueryPlan.CompileTime`, and peak used grant from `MemoryGrantInfo.MaxUsedMemory` (KB). Hover over a header value to see its source and original units.
 
-- slow operator clock: more than **10% / 40% / 90%** of total execution time gives a yellow / orange / red badge;
-- row-estimation list: an error factor above **10× / 100× / 1000×** gives a yellow / orange / red badge.
+| Display | Calculation and interpretation |
+| --- | --- |
+| Operator elapsed | Maximum reported `ActualElapsedms` across threads. Row-mode timings usually include work below the node. Operators can overlap, so adding or subtracting their timers can misattribute time. |
+| Operator CPU | Sum of `ActualCPUms` across threads. Parallel workers can accumulate more CPU time than the elapsed duration of the statement. |
+| Estimated / actual rows | Both sides cover all executions. The estimate normally equals `EstimateRows × (1 + EstimateRebinds + EstimateRewinds)`. Actual rows are the sum of `ActualRows` across threads. For example, two workers returning 40 and 80 rows in one parallel scan produce 120 rows. |
+| Row summaries | Root output counts the rows emitted by the roots. Rows through operators counts each row at every operator it passes. Rows read covers operators reporting either a read estimate or an actual read counter. A missing input leaves the corresponding total unknown. |
+| Cost | Optimizer cost units. Operator cost is derived by subtracting immediate child subtree costs from the parent subtree cost. A missing cost or negative residual appears as a dash. |
 
-For elapsed-time severity, SSQPE compares the estimated current-operator time with the statement root time. Some SQL Server plans contain runtime row counters but omit `ActualElapsedms`; SSQPE shows `—` instead of inventing a zero duration.
+The details drawer shows row counts and reported millisecond counters without display abbreviations. The thread section preserves individual XML attributes. A reported zero stays zero. A counter missing from an active thread makes the aggregate unknown. Threads with zero recorded executions can omit counters. If every thread omits a counter, SSQPE shows a dash.
 
-The Time view uses a dark bar for the raw `ActualElapsedms` value and a bright bar plus numeric value for SSQPE's current-operator elapsed-time estimate. Both bars share one scale normalized to the largest value in the statement.
+Clock badges compare reported operator elapsed time with the selected statement’s recorded elapsed time. The thresholds are above 10%, 40%, and 90%. Several operators may exceed the same threshold. Row badges compare total estimated and actual output using factors above 10×, 100×, and 1000×. A difference can originate in the number of executions as well as the rows returned per execution. Operators with zero recorded executions receive no row-error badge.
 
-The Rows view compares estimated and actual rows per operator execution, using `ActualRows / ActualExecutions` for runtime counters. The largest per-execution count in the statement is 100%. Its dark segment represents the estimate and its bright segment represents the actual count; the extension beyond the shorter segment makes under- and overestimation visible. Green, yellow, orange, and red shades use the same 10× / 100× / 1000× error thresholds as the badges. The unnormalized actual count for all executions remains available in operator details.
+Filtered Key Lookups and RID Lookups are a special case. Their `EstimateRows` can already describe the output across all executions. SSQPE uses the supplied value directly and exposes it as `EstimateRows (XML)` in details. [Key Lookup properties](https://sqlserverfast.com/epr/key-lookup/) and [RID Lookup properties](https://sqlserverfast.com/epr/rid-lookup/).
 
-SQL Server reports cumulative node-and-child time in Row Mode but node-only time in Batch Mode. SSQPE builds a mode-aware critical-path estimate: a Row node uses its reported elapsed time as its subtree scope, while a Batch node adds its own reported time to the longest immediate child path until a Row node is reached. Untimed bridge nodes pass through the longest child path. The current-operator estimate is the Batch node's reported time, or a Row node's reported time minus its longest reconstructed child path. Taking the longest branch avoids adding parallel or overlapping children. This is still an approximation rather than an exact duration measured by SQL Server; the raw counter, execution mode, and explanation remain available in operator details.
+For counter definitions and timing examples, see the [Microsoft Showplan operator reference](https://learn.microsoft.com/en-us/sql/relational-databases/showplan-logical-and-physical-operators-reference), [SQLServerFast operator properties](https://sqlserverfast.com/epr/common-properties/), and [Paul White’s operator timing measurements](https://sqlperformance.com/2021/03/sql-performance/execution-plan-timings).
 
 ## Privacy and local storage
 

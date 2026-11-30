@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
 
 const root = resolve(import.meta.dirname, '..');
 const html = join(root, 'app', 'ms-sql-plan-analyzer.html');
@@ -29,52 +30,90 @@ function filesUnder(dir) {
 }
 
 const allPlans = filesUnder(join(root, 'Test data'));
+
+// Run inside the browser. Compare the rendered values on every tab directly
+// with the exported XML, independently of the analyzer's parsed node model.
+function verifyCapturedCounters() {
+  document.getElementById('rawPlanBtn').click();
+  const xml = new DOMParser().parseFromString(document.getElementById('queryText').textContent, 'application/xml');
+  document.getElementById('closeQuery').click();
+  const operators = Array.from(xml.getElementsByTagNameNS('*', 'RelOp'));
+  let index = 0;
+  const tabCount = document.querySelectorAll('.statement-tab').length;
+  for (let tab = 0; tab < tabCount; tab++) {
+    document.querySelectorAll('.statement-tab')[tab].click();
+    document.querySelector('[data-metric="time"]').click();
+    const times = Array.from(document.querySelectorAll('.tree-row .tree-bar'), el => el.title.split(': ').pop());
+    document.querySelector('[data-metric="rows"]').click();
+    const rows = document.querySelectorAll('.tree-row');
+    for (const [position, row] of rows.entries()) {
+      const op = operators[index++];
+      const counters = Array.from(op.querySelectorAll(':scope > RunTimeInformation > RunTimeCountersPerThread'));
+      const expected = (key, aggregate) => {
+        if (!counters.some(c => c.hasAttribute(key))) return '—';
+        const contributors = counters.filter(c => c.hasAttribute(key) || c.getAttribute('ActualExecutions') !== '0');
+        if (contributors.some(c => !c.hasAttribute(key))) return '—';
+        return String(aggregate(contributors.map(c => Number(c.getAttribute(key)))));
+      };
+      const total = expected('ActualRows', values => values.reduce((a,b) => a+b, 0));
+      const elapsed = expected('ActualElapsedms', values => Math.max(...values));
+      if (row.querySelector('.tree-value').title.split(' / ')[1] !== total || times[position] !== elapsed) {
+        throw new Error('XML counter mismatch at tab ' + tab + ', NodeId ' + op.getAttribute('NodeId'));
+      }
+    }
+  }
+  if (index !== operators.length) throw new Error('Operator count differs from the source XML');
+  document.querySelector('.statement-tab').click();
+  document.querySelector('[data-metric="time"]').click();
+  return index;
+}
+
 const smokeSkip = Number(process.env.SMOKE_SKIP || 0);
 const plans = process.env.SMOKE_PUBLIC_ONLY ? [] : process.env.SMOKE_LIMIT ? allPlans.slice(smokeSkip, smokeSkip + Number(process.env.SMOKE_LIMIT)) : allPlans.slice(smokeSkip);
 const repeatedSubplan = `<?xml version="1.0"?>
 <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.0" Build="test"><BatchSequence><Batch><Statements>
 <StmtSimple StatementId="1" StatementType="SELECT" StatementText="synthetic repeated subtree"><QueryPlan CompileTime="23">
 <MemoryGrantInfo MaxUsedMemory="2048"/><QueryTimeStats CpuTime="93600" ElapsedTime="351000"/>
-<RelOp NodeId="0" PhysicalOp="Concatenation" LogicalOp="Concatenation" EstimateRows="2" EstimatedTotalSubtreeCost="2"><OutputList><ColumnReference Database="[db]" Schema="[dbo]" Table="[A]" Column="Id"/><ColumnReference Database="[db]" Schema="[dbo]" Table="[A]" Column="Name"/></OutputList><DefinedValues><DefinedValue><ColumnReference Column="Expr1000"/></DefinedValue></DefinedValues><Predicate><ScalarOperator ScalarString="[A].[Id]&gt;(0) OR [A].[Id]&lt;(100)"/></Predicate><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="2" ActualExecutions="1" ActualElapsedms="351000" ActualCPUms="93600"/></RunTimeInformation>
+<RelOp NodeId="0" PhysicalOp="Concatenation" LogicalOp="Concatenation" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="2" EstimatedTotalSubtreeCost="2"><OutputList><ColumnReference Database="[db]" Schema="[dbo]" Table="[A]" Column="Id"/><ColumnReference Database="[db]" Schema="[dbo]" Table="[A]" Column="Name"/></OutputList><DefinedValues><DefinedValue><ColumnReference Column="Expr1000"/></DefinedValue></DefinedValues><Predicate><ScalarOperator ScalarString="[A].[Id]&gt;(0) OR [A].[Id]&lt;(100)"/></Predicate><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="2" ActualExecutions="1" ActualElapsedms="351000" ActualCPUms="93600"/></RunTimeInformation>
 <Concatenation>
-<RelOp NodeId="1" PhysicalOp="Nested Loops" LogicalOp="Inner Join" EstimateRows="1" EstimatedTotalSubtreeCost="1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="100" ActualExecutions="1" ActualElapsedms="172800" ActualCPUms="50000"/></RunTimeInformation><NestedLoops>
-<RelOp NodeId="2" PhysicalOp="Compute Scalar" LogicalOp="Compute Scalar" EstimateRows="1" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1"/></RunTimeInformation><ComputeScalar><RelOp NodeId="7" PhysicalOp="Stream Aggregate" LogicalOp="Aggregate" EstimateRows="1" EstimatedTotalSubtreeCost="0.3"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="172800" ActualCPUms="40000"/></RunTimeInformation><StreamAggregate><RelOp NodeId="9" PhysicalOp="Filter" LogicalOp="Filter" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="400" ActualCPUms="100"/></RunTimeInformation><Filter><RelOp NodeId="10" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="170000" ActualCPUms="39000"/></RunTimeInformation><IndexScan><Object Schema="[dbo]" Table="[A]" Index="[IX_A]"/></IndexScan></RelOp></Filter></RelOp></StreamAggregate></RelOp></ComputeScalar></RelOp>
-<RelOp NodeId="3" PhysicalOp="Index Seek" LogicalOp="Index Seek" EstimateRows="1" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1"/></RunTimeInformation><IndexScan><Object Schema="[dbo]" Table="[B]" Index="[IX_B]"/></IndexScan></RelOp>
+<RelOp NodeId="1" PhysicalOp="Nested Loops" LogicalOp="Inner Join" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="100" ActualExecutions="1" ActualElapsedms="172800" ActualCPUms="50000"/></RunTimeInformation><NestedLoops>
+<RelOp NodeId="2" PhysicalOp="Compute Scalar" LogicalOp="Compute Scalar" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1"/></RunTimeInformation><ComputeScalar><RelOp NodeId="7" PhysicalOp="Stream Aggregate" LogicalOp="Aggregate" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.3"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="172800" ActualCPUms="40000"/></RunTimeInformation><StreamAggregate><RelOp NodeId="9" PhysicalOp="Filter" LogicalOp="Filter" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="400" ActualCPUms="100"/></RunTimeInformation><Filter><RelOp NodeId="10" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="170000" ActualCPUms="39000"/></RunTimeInformation><IndexScan><Object Schema="[dbo]" Table="[A]" Index="[IX_A]"/></IndexScan></RelOp></Filter></RelOp></StreamAggregate></RelOp></ComputeScalar></RelOp>
+<RelOp NodeId="3" PhysicalOp="Index Seek" LogicalOp="Index Seek" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1"/></RunTimeInformation><IndexScan><Object Schema="[dbo]" Table="[B]" Index="[IX_B]"/></IndexScan></RelOp>
 </NestedLoops></RelOp>
-<RelOp NodeId="4" PhysicalOp="Nested Loops" LogicalOp="Inner Join" EstimateRows="1" EstimatedTotalSubtreeCost="1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="0" ActualExecutions="1" ActualElapsedms="1000" ActualCPUms="500"/></RunTimeInformation><NestedLoops>
-<RelOp NodeId="5" PhysicalOp="Compute Scalar" LogicalOp="Compute Scalar" EstimateRows="1" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1"/></RunTimeInformation><ComputeScalar><RelOp NodeId="8" PhysicalOp="Stream Aggregate" LogicalOp="Aggregate" EstimateRows="1" EstimatedTotalSubtreeCost="0.3"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="800" ActualCPUms="300"/></RunTimeInformation><StreamAggregate><RelOp NodeId="11" PhysicalOp="Filter" LogicalOp="Filter" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="200" ActualCPUms="100"/></RunTimeInformation><Filter><RelOp NodeId="12" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="700" ActualCPUms="200"/></RunTimeInformation><IndexScan><Object Schema="[dbo]" Table="[A]" Index="[IX_A]"/></IndexScan></RelOp></Filter></RelOp></StreamAggregate></RelOp></ComputeScalar></RelOp>
-<RelOp NodeId="6" PhysicalOp="Index Seek" LogicalOp="Index Seek" EstimateRows="1" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1"/></RunTimeInformation><IndexScan><Object Schema="[dbo]" Table="[B]" Index="[IX_B]"/></IndexScan></RelOp>
+<RelOp NodeId="4" PhysicalOp="Nested Loops" LogicalOp="Inner Join" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="0" ActualExecutions="1" ActualElapsedms="1000" ActualCPUms="500"/></RunTimeInformation><NestedLoops>
+<RelOp NodeId="5" PhysicalOp="Compute Scalar" LogicalOp="Compute Scalar" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1"/></RunTimeInformation><ComputeScalar><RelOp NodeId="8" PhysicalOp="Stream Aggregate" LogicalOp="Aggregate" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.3"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="800" ActualCPUms="300"/></RunTimeInformation><StreamAggregate><RelOp NodeId="11" PhysicalOp="Filter" LogicalOp="Filter" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="200" ActualCPUms="100"/></RunTimeInformation><Filter><RelOp NodeId="12" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="700" ActualCPUms="200"/></RunTimeInformation><IndexScan><Object Schema="[dbo]" Table="[A]" Index="[IX_A]"/></IndexScan></RelOp></Filter></RelOp></StreamAggregate></RelOp></ComputeScalar></RelOp>
+<RelOp NodeId="6" PhysicalOp="Index Seek" LogicalOp="Index Seek" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1"/></RunTimeInformation><IndexScan><Object Schema="[dbo]" Table="[B]" Index="[IX_B]"/></IndexScan></RelOp>
 </NestedLoops></RelOp>
-<RelOp NodeId="13" PhysicalOp="Hash Match" LogicalOp="Inner Join" EstimateRows="1" EstimatedTotalSubtreeCost="0.8"><Hash>
-<RelOp NodeId="14" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.3"><IndexScan><Object Schema="[dbo]" Table="[C]" Index="[IX_C]"/></IndexScan></RelOp>
-<RelOp NodeId="15" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><IndexScan><Object Schema="[dbo]" Table="[D]" Index="[IX_D]"/></IndexScan></RelOp>
+<RelOp NodeId="13" PhysicalOp="Hash Match" LogicalOp="Inner Join" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.8"><Hash>
+<RelOp NodeId="14" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.3"><IndexScan><Object Schema="[dbo]" Table="[C]" Index="[IX_C]"/></IndexScan></RelOp>
+<RelOp NodeId="15" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><IndexScan><Object Schema="[dbo]" Table="[D]" Index="[IX_D]"/></IndexScan></RelOp>
 </Hash></RelOp>
-<RelOp NodeId="16" PhysicalOp="Hash Match" LogicalOp="Inner Join" EstimateRows="1" EstimatedTotalSubtreeCost="0.8"><Hash>
-<RelOp NodeId="17" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.3"><IndexScan><Object Schema="[dbo]" Table="[C]" Index="[IX_C]"/></IndexScan></RelOp>
-<RelOp NodeId="18" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><IndexScan><Object Schema="[dbo]" Table="[D]" Index="[IX_D]"/></IndexScan></RelOp>
+<RelOp NodeId="16" PhysicalOp="Hash Match" LogicalOp="Inner Join" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.8"><Hash>
+<RelOp NodeId="17" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.3"><IndexScan><Object Schema="[dbo]" Table="[C]" Index="[IX_C]"/></IndexScan></RelOp>
+<RelOp NodeId="18" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><IndexScan><Object Schema="[dbo]" Table="[D]" Index="[IX_D]"/></IndexScan></RelOp>
 </Hash></RelOp>
 </Concatenation></RelOp></QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
 const mixedModeTiming = `<?xml version="1.0"?>
 <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.0" Build="test"><BatchSequence><Batch><Statements>
 <StmtSimple StatementId="1" StatementType="SELECT" StatementText="synthetic mixed execution modes"><QueryPlan>
-<RelOp NodeId="0" PhysicalOp="Merge Join" LogicalOp="Inner Join" EstimateRows="1" EstimatedTotalSubtreeCost="1" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="50000" ActualCPUms="40000" ActualExecutionMode="Row"/></RunTimeInformation><Merge>
-<RelOp NodeId="1" PhysicalOp="Sort" LogicalOp="Sort" EstimateRows="1" EstimatedTotalSubtreeCost="0.7" EstimatedExecutionMode="Batch"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="10000" ActualCPUms="9000" ActualExecutionMode="Batch"/></RunTimeInformation><Sort>
-<RelOp NodeId="2" PhysicalOp="Merge Join" LogicalOp="Inner Join" EstimateRows="1" EstimatedTotalSubtreeCost="0.5" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="30000" ActualCPUms="28000" ActualExecutionMode="Row"/></RunTimeInformation><Merge>
-<RelOp NodeId="3" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.2" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="25000" ActualCPUms="24000" ActualExecutionMode="Row"/></RunTimeInformation><IndexScan/></RelOp>
-<RelOp NodeId="4" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.1" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="5000" ActualCPUms="4000" ActualExecutionMode="Row"/></RunTimeInformation><IndexScan/></RelOp>
+<RelOp NodeId="0" PhysicalOp="Merge Join" LogicalOp="Inner Join" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="1" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="50000" ActualCPUms="40000" ActualExecutionMode="Row"/></RunTimeInformation><Merge>
+<RelOp NodeId="1" PhysicalOp="Sort" LogicalOp="Sort" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.7" EstimatedExecutionMode="Batch"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="10000" ActualCPUms="9000" ActualExecutionMode="Batch"/></RunTimeInformation><Sort>
+<RelOp NodeId="2" PhysicalOp="Merge Join" LogicalOp="Inner Join" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.5" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="30000" ActualCPUms="28000" ActualExecutionMode="Row"/></RunTimeInformation><Merge>
+<RelOp NodeId="3" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.2" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="25000" ActualCPUms="24000" ActualExecutionMode="Row"/></RunTimeInformation><IndexScan/></RelOp>
+<RelOp NodeId="4" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.1" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="5000" ActualCPUms="4000" ActualExecutionMode="Row"/></RunTimeInformation><IndexScan/></RelOp>
 </Merge></RelOp></Sort></RelOp>
-<RelOp NodeId="5" PhysicalOp="Clustered Index Scan" LogicalOp="Clustered Index Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.2" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="5000" ActualCPUms="0" ActualExecutionMode="Row"/></RunTimeInformation><IndexScan/></RelOp>
+<RelOp NodeId="5" PhysicalOp="Clustered Index Scan" LogicalOp="Clustered Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.2" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="5000" ActualCPUms="0" ActualExecutionMode="Row"/></RunTimeInformation><IndexScan/></RelOp>
 </Merge></RelOp></QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
 const adaptiveJoinRuntime = `<?xml version="1.0"?>
 <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.6" Build="test"><BatchSequence><Batch><Statements>
-<StmtSimple StatementId="1" StatementType="SELECT" StatementText="synthetic adaptive join"><QueryPlan><RelOp NodeId="0" PhysicalOp="Adaptive Join" LogicalOp="Inner Join" IsAdaptive="true" EstimatedJoinType="Nested Loops" EstimateRows="1" EstimatedTotalSubtreeCost="1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="10" ActualCPUms="8" ActualExecutionMode="Row" ActualJoinType="Hash Match"/></RunTimeInformation><AdaptiveJoin><RelOp NodeId="1" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><IndexScan/></RelOp></AdaptiveJoin></RelOp></QueryPlan></StmtSimple>
+<StmtSimple StatementId="1" StatementType="SELECT" StatementText="synthetic adaptive join"><QueryPlan><RelOp NodeId="0" PhysicalOp="Adaptive Join" LogicalOp="Inner Join" IsAdaptive="true" EstimatedJoinType="Nested Loops" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="10" ActualCPUms="8" ActualExecutionMode="Row" ActualJoinType="Hash Match"/></RunTimeInformation><AdaptiveJoin><RelOp NodeId="1" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><IndexScan/></RelOp></AdaptiveJoin></RelOp></QueryPlan></StmtSimple>
 </Statements></Batch></BatchSequence></ShowPlanXML>`;
 const repeatedExecutionRows = `<?xml version="1.0"?>
 <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.0" Build="test"><BatchSequence><Batch><Statements>
 <StmtSimple StatementId="1" StatementType="SELECT" StatementText="synthetic rows per execution"><QueryPlan>
-<RelOp NodeId="0" PhysicalOp="Concatenation" LogicalOp="Concatenation" EstimateRows="2" EstimatedTotalSubtreeCost="1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="2" ActualExecutions="1"/></RunTimeInformation><Concatenation>
-<RelOp NodeId="1" PhysicalOp="Index Seek" LogicalOp="Index Seek" EstimateRows="1" EstimatedRowsRead="1" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="39553" ActualRowsRead="39553" ActualExecutions="39553"/></RunTimeInformation><IndexScan/></RelOp>
-<RelOp NodeId="2" PhysicalOp="Index Seek" LogicalOp="Index Seek" EstimateRows="2" EstimatedRowsRead="8" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="20" ActualRowsRead="20" ActualExecutions="10"/><RunTimeCountersPerThread Thread="1" ActualRows="60" ActualRowsRead="60" ActualExecutions="10"/></RunTimeInformation><IndexScan/></RelOp>
+<RelOp NodeId="0" PhysicalOp="Concatenation" LogicalOp="Concatenation" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="2" EstimatedTotalSubtreeCost="1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="2" ActualExecutions="1"/></RunTimeInformation><Concatenation>
+<RelOp NodeId="1" PhysicalOp="Index Seek" LogicalOp="Index Seek" EstimateRebinds="39552" EstimateRewinds="0" EstimateRows="1" EstimatedRowsRead="1" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="39553" ActualRowsRead="39553" ActualExecutions="39553"/></RunTimeInformation><IndexScan/></RelOp>
+<RelOp NodeId="2" PhysicalOp="Index Seek" LogicalOp="Index Seek" Parallel="1" EstimateRebinds="8.5" EstimateRewinds="0.5" EstimateRows="8" EstimatedRowsRead="8" EstimatedTotalSubtreeCost="0.4"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="20" ActualRowsRead="20" ActualExecutions="10"/><RunTimeCountersPerThread Thread="1" ActualRows="60" ActualRowsRead="60" ActualExecutions="10"/></RunTimeInformation><IndexScan/></RelOp>
 </Concatenation></RelOp></QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
 const waitStatsPlan = `<?xml version="1.0"?>
 <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.0" Build="test"><BatchSequence><Batch><Statements>
@@ -87,19 +126,35 @@ const waitStatsPlan = `<?xml version="1.0"?>
 <Wait WaitType="MEMORY_ALLOCATION_EXT" WaitTimeMs="100" WaitCount="2"/>
 <Wait WaitType="UNKNOWN_WAIT_TEST" WaitTimeMs="50" WaitCount="1"/>
 </WaitStats>
-<RelOp NodeId="0" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.01"><ConstantScan/></RelOp>
+<RelOp NodeId="0" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.01"><ConstantScan/></RelOp>
 </QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
 const memorySpillPlan = `<?xml version="1.0"?>
 <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.0" Build="test"><BatchSequence><Batch><Statements>
 <StmtSimple StatementId="1" StatementType="SELECT" StatementText="synthetic memory spill"><QueryPlan><MemoryGrantInfo RequiredMemory="1024" RequestedMemory="4096" GrantWaitTime="12" GrantedMemory="4096" MaxUsedMemory="2048"/>
-<RelOp NodeId="0" PhysicalOp="Hash Match" LogicalOp="Inner Join" EstimateRows="1" EstimatedTotalSubtreeCost="1"><Warnings><SpillToTempDb SpillLevel="1"/><HashSpillDetails GrantedMemoryKb="2048" UsedMemoryKb="1024" WritesToTempDb="25" ReadsFromTempDb="100"/></Warnings><Hash>
-<RelOp NodeId="1" PhysicalOp="Sort" LogicalOp="Sort" EstimateRows="1" EstimatedTotalSubtreeCost="0.5"><Warnings><SpillToTempDb SpillLevel="2"/><SortSpillDetails GrantedMemoryKb="1024" UsedMemoryKb="256" WritesToTempDb="10" ReadsFromTempDb="50"/></Warnings><Sort/></RelOp>
+<RelOp NodeId="0" PhysicalOp="Hash Match" LogicalOp="Inner Join" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="1"><Warnings><SpillToTempDb SpillLevel="1"/><HashSpillDetails GrantedMemoryKb="2048" UsedMemoryKb="1024" WritesToTempDb="25" ReadsFromTempDb="100"/></Warnings><Hash>
+<RelOp NodeId="1" PhysicalOp="Sort" LogicalOp="Sort" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.5"><Warnings><SpillToTempDb SpillLevel="2"/><SortSpillDetails GrantedMemoryKb="1024" UsedMemoryKb="256" WritesToTempDb="10" ReadsFromTempDb="50"/></Warnings><Sort/></RelOp>
 </Hash></RelOp></QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
 const longSqlText = `SELECT /* ${'horizontal-scroll-marker-'.repeat(80)} */\n${Array.from({length:700},(_,index)=>`  CASE WHEN source.[Column${index}] IS NULL THEN ${index} ELSE source.[Column${index}] END AS [Result${index}]`).join(',\n')}\nFROM dbo.Source AS source;`;
 const longSqlTail = `SELECT COUNT_BIG(*) AS [Tail marker] FROM dbo.Source;`;
 const xmlAttr = value => value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\r','&#13;').replaceAll('\n','&#10;');
-const longSqlPlan = `<?xml version="1.0"?><ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.0" Build="test"><BatchSequence><Batch><Statements><StmtSimple StatementId="1" StatementType="SELECT" StatementText="${xmlAttr(longSqlText)}"><QueryPlan><RelOp NodeId="0" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.01"><ConstantScan/></RelOp></QueryPlan></StmtSimple><StmtSimple StatementId="2" StatementType="SELECT" StatementText="${xmlAttr(longSqlTail)}"><QueryPlan><RelOp NodeId="1" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.01"><ConstantScan/></RelOp></QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
+const longSqlPlan = `<?xml version="1.0"?><ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.0" Build="test"><BatchSequence><Batch><Statements><StmtSimple StatementId="1" StatementType="SELECT" StatementText="${xmlAttr(longSqlText)}"><QueryPlan><RelOp NodeId="0" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.01"><ConstantScan/></RelOp></QueryPlan></StmtSimple><StmtSimple StatementId="2" StatementType="SELECT" StatementText="${xmlAttr(longSqlTail)}"><QueryPlan><RelOp NodeId="1" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.01"><ConstantScan/></RelOp></QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
 const longSqlBatch = `${longSqlText}\n\n${longSqlTail}`;
+const partialPlan = `<?xml version="1.0" encoding="utf-16"?>
+<ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan"><BatchSequence><Batch><Statements>
+<StmtSimple StatementText="SELECT N'Проверка'"><QueryPlan><QueryTimeStats ElapsedTime="300" CpuTime="150"/>
+<RelOp NodeId="0" PhysicalOp="Concatenation" Parallel="true" EstimateRows="120" EstimateRebinds="0" EstimateRewinds="0">
+<RunTimeInformation>
+  <RunTimeCountersPerThread Thread="0" ActualExecutions="0" ActualRows="0"/>
+  <RunTimeCountersPerThread Thread="1" ActualExecutions="1" ActualRows="40" ActualElapsedms="30" ActualCPUms="25" ActualLogicalReads="12" ActualScans="0"/>
+  <RunTimeCountersPerThread Thread="2" ActualExecutions="1" ActualRows="80" ActualElapsedms="80" ActualCPUms="75" ActualScans="0"/>
+</RunTimeInformation><Concatenation>
+<RelOp NodeId="1" PhysicalOp="Index Seek" EstimateRows="99" EstimateRebinds="0" EstimateRewinds="0">
+<RunTimeInformation><RunTimeCountersPerThread Thread="1" ActualRows="0" ActualExecutions="0" ActualElapsedms="0"/></RunTimeInformation><IndexScan/></RelOp>
+<RelOp NodeId="2" PhysicalOp="Compute Scalar"><ComputeScalar/></RelOp>
+</Concatenation></RelOp></QueryPlan></StmtSimple>
+<StmtSimple StatementText="SELECT 2"><QueryPlan CompileTime="3"><RelOp NodeId="0" PhysicalOp="Clustered Index Seek" EstimateRows="7" EstimateRebinds="99" EstimateRewinds="0">
+<IndexScan Lookup="true"><Predicate><ScalarOperator ScalarString="[col]&gt;0"/></Predicate></IndexScan></RelOp></QueryPlan></StmtSimple>
+</Statements></Batch></BatchSequence></ShowPlanXML>`;
 const profile = mkdtempSync(join(tmpdir(), 'sql-plan-smoke-'));
 const port = 9300 + Math.floor(Math.random() * 500);
 const browser = spawn(browserPath, [
@@ -156,9 +211,9 @@ try {
   const documentNode = await send('DOM.getDocument');
   const input = await send('DOM.querySelector', { nodeId: documentNode.root.nodeId, selector: '#fileInput' });
   const failures = [];
-  let reusableZones = 0;
   let timeAlerts = 0;
   let rowAlerts = 0;
+  let verifiedOperators = 0;
   let maxIndent = 0;
   for (const plan of plans) {
     if (process.env.SMOKE_PROGRESS) console.log(`Testing ${basename(plan)}`);
@@ -177,7 +232,6 @@ try {
         for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)overlaps++;}
         return {tabs:document.querySelectorAll('.statement-tab').length,tree:document.querySelectorAll('.tree-row').length,cards:cards.length,zones:document.querySelectorAll('.subplan-zone').length,overlaps,timeAlerts:document.querySelectorAll('[data-alert="time"]').length,rowAlerts:document.querySelectorAll('[data-alert="rows"]').length,maxIndent:Math.max(0,...Array.from(document.querySelectorAll('.tree-op')).map(x=>parseFloat(getComputedStyle(x).paddingLeft))),missingFlagTips:Array.from(document.querySelectorAll('.flag,.performance-badge')).filter(x=>!x.title).length,meta:document.getElementById('planMeta').textContent};
       })()`);
-      reusableZones += snapshot.zones;
       timeAlerts += snapshot.timeAlerts;
       rowAlerts += snapshot.rowAlerts;
       maxIndent = Math.max(maxIndent, snapshot.maxIndent);
@@ -200,6 +254,7 @@ try {
         const memoryState = await evaluate(`(() => {document.querySelector('[data-metric="memory"]').click();const values=Array.from(document.querySelectorAll('.tree-row')).filter(row=>row.querySelector('.memory-used')).map(row=>row.querySelector('.tree-value').textContent);const result={spillNodes:values.length,values,grantEntries:document.querySelectorAll('.memory-info-tree [data-memory-info]').length};document.querySelector('[data-metric="time"]').click();return result})()`);
         if (memoryState.spillNodes!==2 || !memoryState.values.includes('19.04K / 10.04K') || !memoryState.values.includes('19.32K / 19.32K') || memoryState.grantEntries<5) failures.push(`${plan}: real spill memory details failed: ${JSON.stringify(memoryState)}`);
       }
+      verifiedOperators += await evaluate('(' + verifyCapturedCounters.toString() + ')()');
     } catch (error) {
       failures.push(`${plan}: ${error.message}`);
     }
@@ -208,7 +263,6 @@ try {
   await retry(async () => {
     const snapshot = await evaluate("({title:document.getElementById('planTitle').textContent,zones:document.querySelectorAll('.subplan-zone').length,calls:document.querySelectorAll('.edge.call').length})");
     if (snapshot.title!=='Smoke custom name'||snapshot.zones!==2 || snapshot.calls!==4) throw new Error(`Custom name or reusable subplan rendering failed: ${JSON.stringify(snapshot)}`);
-    reusableZones += snapshot.zones;
   });
   const structure = await evaluate(`(() => {
     const card=id=>document.querySelector('.node-card[data-subplan="false"][data-node-id="'+id+'"]');
@@ -223,14 +277,14 @@ try {
   })()`);
   if (structure.rootTop === undefined || structure.leftTop <= structure.rootBottom || structure.rightTop <= structure.rootBottom || !(structure.leftX < structure.rootX && structure.rootX < structure.rightX)) failures.push(`Top-down graph layout failed: ${JSON.stringify(structure)}`);
   if (structure.detailsButton || !structure.flagSvg || structure.emojiLanguage) failures.push(`Toolbar or embedded language flags failed: ${JSON.stringify(structure)}`);
-  if (structure.buildText!=='SQL Server build test' || !structure.buildTitle || structure.stats.length!==3 || structure.stats[0].text!=='Total time: 5.85 min' || structure.stats[1].text!=='Planning: 23 ms' || structure.stats[2].text!=='Peak query memory: 2.00 MB' || !structure.stats[2].title.includes('MaxUsedMemory')) failures.push(`Plan summary metrics failed: ${JSON.stringify(structure)}`);
+  if (structure.buildText!=='SQL Server build test' || !structure.buildTitle || structure.stats.length!==4 || structure.stats[0].text!=='Statement time: 5.85 min' || structure.stats[1].text!=='CPU: 1.56 min' || structure.stats[2].text!=='Compilation: 23 ms' || structure.stats[3].text!=='Peak used grant: 2.00 MB' || !structure.stats[3].title.includes('MaxUsedMemory')) failures.push(`Plan summary metrics failed: ${JSON.stringify(structure)}`);
   if (Math.abs(structure.renameWidth-22)>1 || Math.abs(structure.renameHeight-22)>1 || structure.renameRightError>1 || !structure.renameIcon || structure.renameTitle!=='Rename plan' || structure.renameAria!=='Rename plan') failures.push(`Plan rename control layout failed: ${JSON.stringify(structure)}`);
-  if (structure.version!=='v0.3.4' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
+  if (structure.version!=='v0.4.1' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
   if (structure.toggleFont < 20 || (structure.toggleOpacity !== '0' && !structure.hoverNone) || structure.barBackground === 'rgba(0, 0, 0, 0)' || structure.barMask === 'rgba(0, 0, 0, 0)' || structure.metricsBackground === 'rgba(0, 0, 0, 0)' || Number(structure.metricsZ) <= Number(structure.nameZ) || structure.metricsWidth <= structure.contentsWidth) failures.push(`Tree controls or opaque metric column failed: ${JSON.stringify(structure)}`);
   const subplanPacking = await evaluate(`(() => {
     const zones=Array.from(document.querySelectorAll('.subplan-zone')).map(zone=>({number:zone.dataset.subplanZone,left:zone.offsetLeft,right:zone.offsetLeft+zone.offsetWidth,top:zone.offsetTop,bottom:zone.offsetTop+zone.offsetHeight,center:zone.offsetLeft+zone.offsetWidth/2}));
     const mainCards=Array.from(document.querySelectorAll('.node-card[data-subplan="false"]')),mainBottom=Math.max(...mainCards.map(card=>card.offsetTop+card.offsetHeight));
-    const callCenters=number=>mainCards.filter(card=>card.querySelector('.node-title')?.textContent.includes('Reusable subplan '+number)).map(card=>card.offsetLeft+card.offsetWidth/2);
+    const callCenters=number=>mainCards.filter(card=>card.querySelector('.node-title')?.textContent.includes('Similar subtree '+number)).map(card=>card.offsetLeft+card.offsetWidth/2);
     const anchors=zones.map(zone=>{const calls=callCenters(zone.number),preferred=(Math.min(...calls)+Math.max(...calls))/2;return {calls:calls.length,error:Math.abs(zone.center-preferred)}});
     const overlap=Math.min(zones[0].right,zones[1].right)-Math.max(zones[0].left,zones[1].left);
     return {zones,anchors,mainBottom,sameRow:zones[0].top===zones[1].top,overlap};
@@ -279,16 +333,16 @@ try {
       const card=document.querySelector('.node-card[data-subplan="false"][data-node-id="'+nodeId+'"]');
       const row=document.querySelector('.tree-row[data-id="'+card.dataset.id+'"]');
       const width=name=>parseFloat(row.querySelector('[data-series="'+name+'"]').style.width)||0;
-      return {elapsed:width('elapsed'),current:width('current'),value:row.querySelector('.tree-value').textContent};
+      return {elapsed:width('elapsed'),value:row.querySelector('.tree-value').textContent};
     };
     return {root:series('0'),child:series('1'),legend:document.querySelectorAll('#metricNotice .metric-dot').length};
   })()`);
-  if (Math.abs(timeMetric.root.elapsed-100)>0.1 || Math.abs(timeMetric.root.current-(178200/351000*100))>0.1 || timeMetric.root.value!=='2.97 min' || Math.abs(timeMetric.child.elapsed-(172800/351000*100))>0.1 || timeMetric.child.current!==0 || timeMetric.child.value!=='0 ms' || timeMetric.legend!==2) failures.push(`Time metric elapsed/current-operator scale failed: ${JSON.stringify(timeMetric)}`);
+  if (Math.abs(timeMetric.root.elapsed-100)>0.1 || timeMetric.root.value!=='5.85 min' || Math.abs(timeMetric.child.elapsed-(172800/351000*100))>0.1 || timeMetric.child.value!=='2.88 min' || timeMetric.legend!==0) failures.push(`Time metric elapsed/current-operator scale failed: ${JSON.stringify(timeMetric)}`);
   const graphOperatorStats = await evaluate(`(() => {
     const value=nodeId=>document.querySelector('.node-card[data-subplan="false"][data-node-id="'+nodeId+'"] .node-stats .stat:nth-child(2) .stat-value').textContent;
     return {root:value('0'),child:value('4')};
   })()`);
-  if (graphOperatorStats.root!=='2.97 min / 0' || graphOperatorStats.child!=='200 ms / 0.2') failures.push(`Graph cards do not show current-operator time/cost: ${JSON.stringify(graphOperatorStats)}`);
+  if (graphOperatorStats.root!=='5.85 min / —' || graphOperatorStats.child!=='1.00 s / 0.2') failures.push(`Graph cards do not show current-operator time/cost: ${JSON.stringify(graphOperatorStats)}`);
 
   const treePoint = await evaluate(`(() => {const tree=document.getElementById('tree'),name=tree.querySelector('.tree-name');tree.scrollLeft=0;const r=tree.getBoundingClientRect(),n=name.getBoundingClientRect();return {x:n.left+Math.min(70,n.width/2),y:n.top+n.height/2,left:r.left+10,canPan:tree.scrollWidth>tree.clientWidth}})()`);
   if (treePoint.canPan) {
@@ -326,12 +380,17 @@ try {
   const graphToTree = await evaluate(`(() => {const tree=document.getElementById('tree'),row=document.querySelector('.tree-row[data-id=${JSON.stringify(graphToTreeId)}]');const result={rows:document.querySelectorAll('.tree-row').length,exists:Boolean(row),selected:row?.classList.contains('selected'),scrollTop:tree.scrollTop,drawer:document.getElementById('detailsDrawer').classList.contains('open')};tree.style.maxHeight='';return result})()`);
   if (!graphToTree.exists || !graphToTree.selected || graphToTree.rows<=1 || graphToTree.scrollTop<=0 || !graphToTree.drawer) failures.push(`Graph-to-tree camera focus failed: ${JSON.stringify(graphToTree)}`);
 
-  const elapsedDetails = await evaluate(`(() => {const card=id=>document.querySelector('.node-card[data-node-id="'+id+'"]'),rowValue=id=>document.querySelector('.tree-row[data-id="'+card(id).dataset.id+'"] .tree-value').textContent;card('0').click();const rootText=document.getElementById('drawerBody').textContent,rootValue=rowValue('0');card('1').click();const bridgedText=document.getElementById('drawerBody').textContent,bridgedValue=rowValue('1');card('7').click();const deepText=document.getElementById('drawerBody').textContent,deepValue=rowValue('7');return {actual:rootText.includes('5.85 min'),exclusive:rootText.includes('≈ 2.97 min'),cpu:rootText.includes('1.56 min'),rootValue,bridged:bridgedText.includes('≈ 0 ms'),bridgedValue,deep:deepText.includes('≈ 2.80 s'),deepValue,note:Boolean(document.querySelector('#drawerBody .detail-note'))}})()`);
-  if (!elapsedDetails.actual || !elapsedDetails.exclusive || !elapsedDetails.cpu || elapsedDetails.rootValue!=='2.97 min' || !elapsedDetails.bridged || elapsedDetails.bridgedValue!=='0 ms' || !elapsedDetails.deep || elapsedDetails.deepValue!=='2.80 s' || !elapsedDetails.note) failures.push(`Elapsed-time details or displayed current-operator estimate failed: ${JSON.stringify(elapsedDetails)}`);
+  const elapsedDetails = await evaluate(`(() => {
+    document.querySelector('.node-card[data-node-id="0"]').click();
+    const values = Object.fromEntries(Array.from(document.querySelectorAll('#drawerBody .detail-section:first-child .kv'), row => [row.firstElementChild.textContent, row.lastElementChild.textContent]));
+    document.querySelector('.node-card[data-node-id="7"]').click();
+    return {values, note:document.querySelector('#drawerBody .detail-note')?.textContent};
+  })()`);
+  if (elapsedDetails.values['Reported elapsed (max thread) (ms)'] !== '351000' || elapsedDetails.values['CPU time (ms)'] !== '93600' || !elapsedDetails.note?.includes('overlap')) failures.push(`Elapsed and CPU counter details failed: ${JSON.stringify(elapsedDetails)}`);
   const collapsedDetails = await evaluate(`(() => {
     document.querySelector('.node-card[data-subplan="false"][data-node-id="0"]').click();
     const sections=Array.from(document.querySelectorAll('#drawerBody details.detail-collapsible'));
-    const initial=sections.map(section=>section.open),labels=sections.map(section=>section.querySelector('summary').textContent),cpuLabel=document.getElementById('drawerBody').textContent.includes('Actual elapsed CPU time');
+    const initial=sections.map(section=>section.open),labels=sections.map(section=>section.querySelector('summary').textContent),cpuLabel=document.getElementById('drawerBody').textContent.includes('CPU time (ms)');
     sections[0].querySelector('summary').click();const opened=sections[0].open;
     sections[0].querySelector('summary').click();const closedAgain=!sections[0].open;
     return {count:sections.length,initial,labels,cpuLabel,opened,closedAgain};
@@ -346,8 +405,15 @@ try {
     return {primary,io,predicates,outputs,estimates,buttons:buttons.length,allIcons:buttons.every(button=>Boolean(button.querySelector('svg'))),width:rect?.width,height:rect?.height,allLabels:buttons.every(button=>button.title==='Copy section'&&button.getAttribute('aria-label')==='Copy section'),allRightAligned:buttons.every(button=>Math.abs(button.getBoundingClientRect().right-button.closest('.detail-section').getBoundingClientRect().right)<1)};
   })()`);
   const primaryTsv=detailCopy.primary.value?.split('\n')||[],outputLines=detailCopy.outputs.value?.split('\n')||[];
-  if (!detailCopy.primary.button || primaryTsv.length<5 || !primaryTsv.every(line=>line.includes('\t')) || !detailCopy.io.value?.includes('Logical reads\t0') || detailCopy.predicates.value!=='[A].[Id]>(0) OR [A].[Id]<(100)' || detailCopy.predicates.value.includes('\nOR') || !detailCopy.predicates.stayedClosed || outputLines.length!==2 || outputLines.some(line=>line.includes('\t')) || !detailCopy.outputs.stayedClosed || !detailCopy.estimates.value?.includes('Estimate CPU\t0') || detailCopy.buttons<6 || !detailCopy.allIcons || Math.abs(detailCopy.width-22)>1 || Math.abs(detailCopy.height-22)>1 || !detailCopy.allLabels || !detailCopy.allRightAligned) failures.push(`Detail-section copy controls failed: ${JSON.stringify(detailCopy)}`);
+  if (!detailCopy.primary.button || primaryTsv.length<5 || !primaryTsv.every(line=>line.includes('\t')) || !detailCopy.io.value?.includes('Logical reads\t—') || detailCopy.predicates.value!=='[A].[Id]>(0) OR [A].[Id]<(100)' || detailCopy.predicates.value.includes('\nOR') || !detailCopy.predicates.stayedClosed || outputLines.length!==2 || outputLines.some(line=>line.includes('\t')) || !detailCopy.outputs.stayedClosed || !detailCopy.estimates.value?.includes('Estimate CPU\t—') || detailCopy.buttons<6 || !detailCopy.allIcons || Math.abs(detailCopy.width-22)>1 || Math.abs(detailCopy.height-22)>1 || !detailCopy.allLabels || !detailCopy.allRightAligned) failures.push(`Detail-section copy controls failed: ${JSON.stringify(detailCopy)}`);
 
+  const secondInstance = await evaluate(`(() => {
+    const second = document.querySelector('.call-node[data-node-id="4"]').dataset.id;
+    document.querySelector('.tree-row[data-id="'+second+'.0.0"]').click();
+    const selected = document.querySelector('.node-card.selected[data-subplan="true"]');
+    return [selected?.dataset.nodeId, selected?.querySelector('.node-stats .stat:nth-child(2) .stat-value').textContent];
+  })()`);
+  assert.deepEqual(secondInstance, ['8','800 ms / 0.1']);
   const emptySelection = await evaluate(`(() => {document.querySelector('.node-card[data-subplan="false"][data-node-id="4"]').click();const opened=document.getElementById('detailsDrawer').classList.contains('open');document.getElementById('graph').dispatchEvent(new MouseEvent('click',{bubbles:true}));return {opened,selected:document.querySelectorAll('.node-card.selected').length,drawer:document.getElementById('detailsDrawer').classList.contains('open')}})()`);
   if (!emptySelection.opened || emptySelection.selected || emptySelection.drawer) failures.push(`Empty graph click did not clear selection: ${JSON.stringify(emptySelection)}`);
 
@@ -391,11 +457,11 @@ try {
     const series=nodeId=>{
       const card=document.querySelector('.node-card[data-subplan="false"][data-node-id="'+nodeId+'"]'),row=document.querySelector('.tree-row[data-id="'+card.dataset.id+'"]');
       const width=name=>parseFloat(row.querySelector('[data-series="'+name+'"]').style.width)||0;
-      return {elapsed:width('elapsed'),current:width('current'),value:row.querySelector('.tree-value').textContent};
+      return {elapsed:width('elapsed'),value:row.querySelector('.tree-value').textContent};
     };
     return {root:series('0'),sort:series('1'),inner:series('2'),leaf:series('3'),legend:document.getElementById('metricNotice').textContent};
   })()`);
-  if (Math.abs(mixedTiming.root.elapsed-100)>0.1 || Math.abs(mixedTiming.root.current-20)>0.1 || mixedTiming.root.value!=='10.00 s' || Math.abs(mixedTiming.sort.elapsed-20)>0.1 || Math.abs(mixedTiming.sort.current-20)>0.1 || mixedTiming.sort.value!=='10.00 s' || Math.abs(mixedTiming.inner.elapsed-60)>0.1 || Math.abs(mixedTiming.inner.current-10)>0.1 || mixedTiming.inner.value!=='5.00 s' || mixedTiming.leaf.value!=='25.00 s' || mixedTiming.legend.includes('CPU')) failures.push(`Mixed Row/Batch elapsed-time estimate failed: ${JSON.stringify(mixedTiming)}`);
+  if (Math.abs(mixedTiming.root.elapsed-100)>0.1 || mixedTiming.root.value!=='50.00 s' || Math.abs(mixedTiming.sort.elapsed-20)>0.1 || mixedTiming.sort.value!=='10.00 s' || Math.abs(mixedTiming.inner.elapsed-60)>0.1 || mixedTiming.inner.value!=='30.00 s' || mixedTiming.leaf.value!=='25.00 s' || mixedTiming.legend.includes('CPU')) failures.push(`Mixed Row/Batch elapsed-time estimate failed: ${JSON.stringify(mixedTiming)}`);
   await evaluate(`document.getElementById('menuBtn').click();document.getElementById('pasteBox').value=${JSON.stringify(adaptiveJoinRuntime)};document.getElementById('parsePasteBtn').click()`);
   await retry(async () => {
     if (!await evaluate("document.getElementById('viewer').classList.contains('visible') && document.querySelectorAll('.node-card').length===2")) throw new Error('Adaptive Join runtime plan did not render');
@@ -411,19 +477,22 @@ try {
   await retry(async () => {
     if (!await evaluate("document.getElementById('viewer').classList.contains('visible') && document.querySelectorAll('.node-card').length===3")) throw new Error('Rows-per-execution plan did not render');
   });
-  const rowsPerExecution = await evaluate(`(() => {
+  const totalRows = await evaluate(`(() => {
     document.querySelector('[data-metric="rows"]').click();
-    const card=id=>document.querySelector('.node-card[data-subplan="false"][data-node-id="'+id+'"]');
-    const row=id=>document.querySelector('.tree-row[data-id="'+card(id).dataset.id+'"]');
-    const graphValue=id=>card(id).querySelector('.node-stats .stat:first-child .stat-value').textContent;
+    const card = id => document.querySelector('.node-card[data-node-id="'+id+'"]');
+    const tree = id => document.querySelector('.tree-row[data-id="'+card(id).dataset.id+'"] .tree-value').textContent;
+    const graph = id => card(id).querySelector('.node-stats .stat-value').textContent;
+    const stats = key => Array.from(document.querySelectorAll('[data-row-stat="'+key+'"] .wait-scale'), bar => bar.title);
     card('1').click();
-    const details=Object.fromEntries(Array.from(document.querySelectorAll('#drawerBody .kv')).map(item=>[item.querySelector('.k').textContent,item.lastElementChild.textContent]));
-    const decimals=Array.from(document.querySelectorAll('.row-decimal')),opacity=decimals.length?parseFloat(getComputedStyle(decimals[0]).opacity):1;
-    const stat=key=>Array.from(document.querySelectorAll('[data-row-stat="'+key+'"] .wait-scale-value')).map(item=>item.textContent);
-    const statsTree=document.querySelector('.rows-stats-tree'),firstOperator=document.querySelector('.tree-row');
-    return {treeOne:row('1').querySelector('.tree-value').textContent,treeParallel:row('2').querySelector('.tree-value').textContent,graphOne:graphValue('1'),graphParallel:graphValue('2'),nodeOneAlert:Boolean(card('1').querySelector('[data-alert="rows"]')),estimated:details['Estimated rows per execution'],actualPerExecution:details['Actual rows per execution'],actualAllExecutions:details['Actual rows for all executions'],executions:details.Executions,treeDecimals:row('1').querySelectorAll('.row-decimal').length,graphDecimals:card('1').querySelectorAll('.node-stats .row-decimal').length,detailDecimals:document.querySelectorAll('#drawerBody .row-decimal').length,decimalText:decimals[0]?.textContent,opacity,statsCount:statsTree.querySelectorAll('[data-row-stat]').length,statsBeforeOperators:Boolean(statsTree.compareDocumentPosition(firstOperator)&Node.DOCUMENT_POSITION_FOLLOWING),statsTitle:statsTree.querySelector('.wait-heading .wait-name').textContent,output:stat('output'),processed:stat('processed'),read:stat('read')};
+    const details = Object.fromEntries(Array.from(document.querySelectorAll('#drawerBody .kv'), row => [row.firstElementChild.textContent, row.lastElementChild.textContent]));
+    return {tree:[tree('1'), tree('2')], graph:[graph('1'), graph('2')], details, processed:stats('processed'), read:stats('read'), output:stats('output'), alerts:document.querySelectorAll('[data-alert="rows"]').length};
   })()`);
-  if (rowsPerExecution.treeOne!=='1.0 / 1.0' || rowsPerExecution.treeParallel!=='2.0 / 4.0' || rowsPerExecution.graphOne!=='1.0 / 1.0' || rowsPerExecution.graphParallel!=='2.0 / 4.0' || rowsPerExecution.nodeOneAlert || rowsPerExecution.estimated!=='1.0' || rowsPerExecution.actualPerExecution!=='1.0' || rowsPerExecution.actualAllExecutions!=='39.55K' || rowsPerExecution.executions!=='39.55K' || rowsPerExecution.treeDecimals!==2 || rowsPerExecution.graphDecimals!==2 || rowsPerExecution.detailDecimals<2 || rowsPerExecution.decimalText!=='.0' || rowsPerExecution.opacity>=0.5 || rowsPerExecution.statsCount!==3 || !rowsPerExecution.statsBeforeOperators || rowsPerExecution.statsTitle!=='Stats' || JSON.stringify(rowsPerExecution.output)!==JSON.stringify(['2.0','2.0']) || JSON.stringify(rowsPerExecution.processed)!==JSON.stringify(['5.0','7.0']) || JSON.stringify(rowsPerExecution.read)!==JSON.stringify(['9.0','5.0'])) failures.push(`Rows statistics, formatting, or normalization failed: ${JSON.stringify(rowsPerExecution)}`);
+  const expectedRows = ['39.55K / 39.55K','80.0 / 80.0'];
+  if (JSON.stringify(totalRows.tree)!==JSON.stringify(expectedRows) || JSON.stringify(totalRows.graph)!==JSON.stringify(expectedRows) || totalRows.alerts ||
+      totalRows.details['Estimated executions']!=='39553' || totalRows.details['Estimated rows per execution']!=='1' ||
+      totalRows.details['Actual rows for all executions']!=='39553' || totalRows.details['Executions across threads']!=='39553' ||
+      totalRows.processed.join()!=='Estimate: 39635,Actual: 39635' || totalRows.read.join()!=='Estimate: 39633,Actual: 39633' ||
+      totalRows.output.join()!=='Estimate: 2,Actual: 2') failures.push(`All-execution row counts failed: ${JSON.stringify(totalRows)}`);
   await evaluate(`document.getElementById('menuBtn').click();document.getElementById('pasteBox').value=${JSON.stringify(waitStatsPlan)};document.getElementById('parsePasteBtn').click()`);
   await retry(async () => {
     const snapshot=await evaluate("(()=>{const visible=document.getElementById('viewer').classList.contains('visible'),time=document.querySelector('[data-metric=\"time\"]');if(visible&&!time.classList.contains('active'))time.click();return {visible,waits:document.querySelectorAll('.wait-row[data-wait-type]').length,toast:document.getElementById('toast').textContent}})()");
@@ -472,6 +541,46 @@ try {
   const longQuery=textViewers.query,rawPlan=textViewers.raw;
   if (!longQuery.exact || longQuery.length!==longSqlBatch.length || !longQuery.hasTail || longQuery.tabs!==2 || !longQuery.vertical || !longQuery.horizontal || !longQuery.atBottom || !longQuery.atRight || !longQuery.insideViewport || !['auto','scroll'].includes(longQuery.overflowX) || !longQuery.copied || longQuery.title!=='Query text' || longQuery.copyLabel!=='Copy') failures.push(`Long SQL batch viewer failed: ${JSON.stringify(longQuery)}`);
   if (!rawPlan.exact || !rawPlan.horizontal || !rawPlan.scrolled || !rawPlan.copied || !rawPlan.fallbackCopied || rawPlan.title!=='Raw XML plan' || rawPlan.button!=='Show raw plan' || !rawPlan.adjacent) failures.push(`Raw plan viewer failed: ${JSON.stringify(rawPlan)}`);
+  const utf16Bytes = Buffer.from('\uFEFF' + partialPlan, 'utf16le').toString('base64');
+  await evaluate(`(() => {
+    document.getElementById('closeQuery').click();
+    document.getElementById('menuBtn').click();
+    const bytes = Uint8Array.from(atob(${JSON.stringify(utf16Bytes)}), c => c.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], 'partial.sqlplan'));
+    const input = document.getElementById('fileInput');
+    input.files = data.files;
+    input.dispatchEvent(new Event('change'));
+  })()`);
+  await retry(async () => assert.equal(await evaluate("document.getElementById('planTitle').textContent"), 'partial'));
+  const partial = await evaluate(`(() => {
+    const card = id => document.querySelector('.node-card[data-node-id="'+id+'"]');
+    card('0').click();
+    const details = Object.fromEntries(Array.from(document.querySelectorAll('#drawerBody .kv'), row => [row.firstElementChild.textContent,row.lastElementChild.textContent]));
+    const badge = card('0').querySelector('[data-alert="time"]')?.title;
+    const skippedAlert = Boolean(card('1').querySelector('[data-alert="rows"]'));
+    document.querySelector('[data-metric="rows"]').click();
+    const processed = document.querySelector('[data-row-stat="processed"] .rows-actual .wait-scale-value').textContent;
+    const rows = Array.from(document.querySelectorAll('.tree-row .tree-value'), el => el.title);
+    const header = () => Array.from(document.querySelectorAll('.plan-stat'), el => el.textContent);
+    const firstHeader = header();
+    document.querySelector('.statement-tab[data-index="1"]').click();
+    const lookup = document.querySelector('.tree-row .tree-value').title;
+    document.getElementById('queryBtn').click();
+    return {details, badge, skippedAlert, processed, rows, firstHeader, secondHeader:header(), lookup, sql:document.getElementById('queryText').textContent};
+  })()`);
+  assert.equal(partial.details['CPU time (ms)'], '100');
+  assert.equal(partial.details['Reported elapsed (max thread) (ms)'], '80');
+  assert.equal(partial.details['Logical reads'], '—');
+  assert.equal(partial.details.Scans, '0');
+  assert.match(partial.badge, /26\.667%/);
+  assert.equal(partial.skippedAlert, false);
+  assert.equal(partial.processed, '—');
+  assert.deepEqual(partial.rows, ['120 / 120', '99 / 0', '— / —']);
+  assert.deepEqual(partial.firstHeader, ['Statement time: 300 ms','CPU: 150 ms']);
+  assert.deepEqual(partial.secondHeader, ['Compilation: 3 ms']);
+  assert.equal(partial.lookup, '7 / —');
+  assert.match(partial.sql, /Проверка/);
   const historyReorder = await evaluate(`(async()=>{
     document.getElementById('closeQuery').click();document.getElementById('menuBtn').click();await new Promise(resolve=>setTimeout(resolve,150));
     const list=document.getElementById('homeHistoryList'),items=Array.from(list.querySelectorAll('.history-item')),before=items.map(item=>item.dataset.id);
@@ -496,10 +605,10 @@ try {
     console.error(failures.join('\n'));
     process.exitCode = 1;
   } else {
-    console.log(`OK: ${plans.length} SQL Server plans opened in Chromium; ${reusableZones} reusable-subplan zones; ${timeAlerts} time alerts; ${rowAlerts} row-estimate alerts`);
+    console.log(`OK: synthetic regressions passed; ${plans.length} captured plans, ${verifiedOperators} operators checked against XML in Chromium`);
   }
 } finally {
   browser.kill();
   await delay(200);
-  rmSync(profile, { recursive: true, force: true });
+  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
