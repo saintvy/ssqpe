@@ -289,7 +289,7 @@ try {
   if (structure.detailsButton || !structure.flagSvg || structure.emojiLanguage) failures.push(`Toolbar or embedded language flags failed: ${JSON.stringify(structure)}`);
   if (structure.buildText!=='SQL Server build test' || !structure.buildTitle || structure.stats.length!==4 || structure.stats[0].text!=='Statement time: 5.85 min' || structure.stats[1].text!=='CPU: 1.56 min' || structure.stats[2].text!=='Compilation: 23 ms' || structure.stats[3].text!=='Peak used grant: 2.00 MB' || !structure.stats[3].title.includes('MaxUsedMemory')) failures.push(`Plan summary metrics failed: ${JSON.stringify(structure)}`);
   if (Math.abs(structure.renameWidth-22)>1 || Math.abs(structure.renameHeight-22)>1 || structure.renameRightError>1 || !structure.renameIcon || structure.renameTitle!=='Rename plan' || structure.renameAria!=='Rename plan') failures.push(`Plan rename control layout failed: ${JSON.stringify(structure)}`);
-  if (structure.version!=='v0.4.2' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
+  if (structure.version!=='v0.4.3' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
   if (structure.toggleFont < 20 || (structure.toggleOpacity !== '0' && !structure.hoverNone) || structure.barBackground === 'rgba(0, 0, 0, 0)' || structure.barMask === 'rgba(0, 0, 0, 0)' || structure.metricsBackground === 'rgba(0, 0, 0, 0)' || Number(structure.metricsZ) <= Number(structure.nameZ) || structure.metricsWidth <= structure.contentsWidth) failures.push(`Tree controls or opaque metric column failed: ${JSON.stringify(structure)}`);
   const subplanPacking = await evaluate(`(() => {
     const zones=Array.from(document.querySelectorAll('.subplan-zone')).map(zone=>({number:zone.dataset.subplanZone,left:zone.offsetLeft,right:zone.offsetLeft+zone.offsetWidth,top:zone.offsetTop,bottom:zone.offsetTop+zone.offsetHeight,center:zone.offsetLeft+zone.offsetWidth/2}));
@@ -312,7 +312,35 @@ try {
   })()`);
   if (!planRename.started || !planRename.cancelled || planRename.title!=='Renamed smoke plan' || !planRename.inputHidden || !planRename.buttonVisible || !planRename.historyNames.includes('Renamed smoke plan') || planRename.toast!=='Plan renamed') failures.push(`Inline plan rename failed: ${JSON.stringify(planRename)}`);
 
-  const collapseBefore = await evaluate(`(() => {document.querySelector('.tree-row').click();const toggle=document.querySelector('.tree-row .tree-toggle'),r=toggle.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {before:document.querySelectorAll('.tree-row').length,selectedBefore:document.querySelectorAll('.tree-row.selected').length,x,y,hitToggle:Boolean(document.elementFromPoint(x,y)?.closest('[data-toggle]'))}})()`);
+  const branchPoint = await evaluate(`(() => {
+    const id = document.querySelector('.node-card[data-node-id="1"]').dataset.id;
+    const root = document.querySelector('.tree-row');
+    const branch = document.querySelector('.tree-row[data-id="'+id+'"]');
+    const child = branch.nextElementSibling;
+    branch.scrollIntoView({block:'nearest', inline:'nearest'});
+    const rect = branch.getBoundingClientRect();
+    const widths = [root, branch, child].map(row => getComputedStyle(row, '::before').width);
+    return {id, x:rect.left + 55, y:rect.top + rect.height / 2, widths};
+  })()`);
+  assert.deepEqual(branchPoint.widths, ['0px','15px','30px']);
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:branchPoint.x,y:branchPoint.y,button:'none'});
+  const branchFocus = await evaluate(`(() => {
+    const id = ${JSON.stringify(branchPoint.id)};
+    const rows = Array.from(document.querySelectorAll('.tree-row'));
+    const included = row => row.dataset.id === id || row.dataset.id.startsWith(id + '.');
+    const outside = rows.find(row => !included(row));
+    const overlay = getComputedStyle(outside, '::after');
+    return {
+      correct:rows.every(row => row.classList.contains('dimmed') === !included(row)),
+      descendants:rows.filter(included).length - 1,
+      overlayIgnoresClicks:overlay.pointerEvents === 'none'
+    };
+  })()`);
+  assert.ok(branchFocus.correct && branchFocus.descendants > 0 && branchFocus.overlayIgnoresClicks);
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:10,y:20,button:'none'});
+  assert.equal(await evaluate("document.querySelectorAll('.tree-row.dimmed').length"),0);
+
+  const collapseBefore = await evaluate(`(() => {const tree=document.getElementById('tree');tree.scrollLeft=0;tree.scrollTop=0;document.querySelector('.tree-row').click();const toggle=document.querySelector('.tree-row .tree-toggle'),r=toggle.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {before:document.querySelectorAll('.tree-row').length,selectedBefore:document.querySelectorAll('.tree-row.selected').length,x,y,hitToggle:Boolean(document.elementFromPoint(x,y)?.closest('[data-toggle]'))}})()`);
   await send('Input.dispatchMouseEvent',{type:'mousePressed',x:collapseBefore.x,y:collapseBefore.y,button:'left',clickCount:1});
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:collapseBefore.x,y:collapseBefore.y,button:'left',clickCount:1});
   const collapseMiddle = await evaluate(`(() => {const toggle=document.querySelector('.tree-row .tree-toggle'),r=toggle.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {collapsed:document.querySelectorAll('.tree-row').length,selectedCollapsed:document.querySelectorAll('.tree-row.selected').length,x,y,hitToggle:Boolean(document.elementFromPoint(x,y)?.closest('[data-toggle]'))}})()`);

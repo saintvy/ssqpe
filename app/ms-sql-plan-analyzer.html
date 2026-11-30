@@ -82,8 +82,17 @@
     .tree.panning { cursor: grabbing; }
     .tree-content { min-width: 100%; }
     .tree-row { --tree-row-bg: var(--surface); position: relative; isolation: isolate; width: 100%; height: 39px; display: flex; align-items: center; gap: 7px; padding: 0 9px; cursor: pointer; border-left: 2px solid transparent; }
-    .tree-row:hover { --tree-row-bg: #202735; background: var(--tree-row-bg); }
     .tree-row.selected { --tree-row-bg: #233148; background: var(--tree-row-bg); border-left-color: var(--accent); }
+    .tree-row::before {
+      content: ''; position: absolute; inset: 0 auto 0 6px; width: calc(var(--depth) * 15px);
+      background: repeating-linear-gradient(to right, transparent 0 13px, rgb(190 210 230 / 8%) 13px 14px, transparent 14px 15px);
+      pointer-events: none;
+    }
+    .tree-row.dimmed::after {
+      content: ''; position: absolute; inset: 0 0 0 -2px; z-index: 6;
+      background: color-mix(in srgb, var(--surface) 62%, transparent);
+      pointer-events: none;
+    }
     .tree-name { position: relative; z-index: 0; min-width: 0; flex: 1 1 auto; overflow: hidden; }
     .tree-op { display: block; padding-left: calc(var(--depth) * 15px + 29px); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tree-object { display: block; padding-left: calc(var(--depth) * 15px + 29px); color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -276,7 +285,7 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.4.2</small></div>
+      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.4.3</small></div>
       <div class="top-actions">
         <button class="btn hidden" id="menuBtn" data-i18n="backToMenu"></button>
         <button class="btn hidden" id="historyBtn"><span data-i18n="history"></span> <span id="historyCount"></span></button>
@@ -1202,6 +1211,20 @@
       </section>`;
     }
 
+    let treePointer = null;
+    let hoveredTreeRow = null;
+
+    function highlightTreeBranch(target = treePointer && document.elementFromPoint(treePointer.x, treePointer.y)) {
+      const candidate = target?.closest('.tree-row');
+      const row = els.tree.contains(candidate) ? candidate : null;
+      if (row === hoveredTreeRow) return;
+      hoveredTreeRow = row;
+      const id = row?.dataset.id;
+      for (const item of els.tree.querySelectorAll('.tree-row')) {
+        item.classList.toggle('dimmed', Boolean(id && item !== row && !item.dataset.id.startsWith(id + '.')));
+      }
+    }
+
     function renderTree() {
       const s = currentStatement();
       $$('#metricSwitch button', els.metricSwitch).forEach(b => b.classList.toggle('active', b.dataset.metric === state.metric));
@@ -1212,6 +1235,7 @@
       if (!s || !s.roots.length) {
         els.tree.innerHTML = `<div class="tree-content">${timeStats}${rowStats}${memoryGrantInfo}<div style="padding:20px;color:var(--muted)">${esc(t('noStatementGraph'))}</div></div>`;
         els.metricNotice.textContent = '';
+        highlightTreeBranch(null);
         return;
       }
       const allNodes = flatten(s.roots);
@@ -1282,6 +1306,7 @@
       const waitWidth = state.metric === 'time' && s.waitStats?.length ? 270 + Math.max(...s.waitStats.map(wait => wait.type.length)) * 7 : 0;
       const contentWidth = Math.max(operatorWidth, waitWidth);
       els.tree.innerHTML = `<div class="tree-content" style="width:${contentWidth}px">${timeStats}${rowStats}${memoryGrantInfo}${rows}</div>`;
+      highlightTreeBranch();
     }
 
     function layoutGraph(statement) {
@@ -1794,6 +1819,20 @@
     els.canvasWrap.addEventListener('wheel',e=>{e.preventDefault();const scale=e.deltaMode===1?33:e.deltaMode===2?300:1;const deltaX=e.deltaX*scale,deltaY=e.deltaY*scale;if(!e.ctrlKey){els.canvasWrap.scrollBy({left:deltaX,top:deltaY});return;}const old=state.zoom;const factor=Math.exp(-deltaY*.0015);const next=Math.max(.35,Math.min(2.5,old*factor));if(Math.abs(next-old)<.001)return;const rect=els.canvasWrap.getBoundingClientRect();const px=e.clientX-rect.left,py=e.clientY-rect.top;const contentX=(els.canvasWrap.scrollLeft+px)/old,contentY=(els.canvasWrap.scrollTop+py)/old;state.zoom=next;updateZoom();requestAnimationFrame(()=>{els.canvasWrap.scrollLeft=contentX*next-px;els.canvasWrap.scrollTop=contentY*next-py;});},{passive:false});
 
     let treePan = null;
+    const trackTreePointer = event => {
+      if (event.pointerType === 'touch') return;
+      treePointer = {x:event.clientX, y:event.clientY};
+      highlightTreeBranch(event.target === els.tree ? undefined : event.target);
+    };
+    const clearTreePointer = () => {
+      treePointer = null;
+      highlightTreeBranch(null);
+    };
+    els.tree.addEventListener('pointerenter', trackTreePointer);
+    els.tree.addEventListener('pointermove', trackTreePointer);
+    els.tree.addEventListener('pointerleave', clearTreePointer);
+    els.tree.addEventListener('pointercancel', clearTreePointer);
+    els.tree.addEventListener('scroll', () => highlightTreeBranch(), {passive:true});
     els.tree.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('[data-toggle]'))return;treePan={pointerId:e.pointerId,x:e.clientX,y:e.clientY,left:els.tree.scrollLeft,dragging:false};els.tree.setPointerCapture(e.pointerId);state.dragMoved=false;});
     els.tree.addEventListener('pointermove',e=>{if(!treePan)return;const dx=e.clientX-treePan.x,dy=e.clientY-treePan.y;if(Math.abs(dx)+Math.abs(dy)>6)state.dragMoved=true;if(!treePan.dragging&&Math.abs(dx)<=6)return;if(!treePan.dragging){treePan.dragging=true;els.tree.classList.add('panning');}e.preventDefault();els.tree.scrollLeft=treePan.left-dx;});
     const endTreePan=()=>{treePan=null;els.tree.classList.remove('panning');};

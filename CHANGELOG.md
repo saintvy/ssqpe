@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-11-30
+
+### Added
+
+- Subtle indentation guides in the operator tree and branch highlighting on hover.
+
 ## [0.4.2] - 2026-11-30
 
 ### Fixed
