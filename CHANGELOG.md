@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Dragging the comparison background or scrolling pans both graphs together. The camera range follows both graphs as plans and branches are moved.
+
 ## [0.5.1] - 2026-12-01
 
 ### Added

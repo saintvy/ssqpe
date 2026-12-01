@@ -739,6 +739,46 @@ try {
   await evaluate("document.querySelector('#compareReset').click()");
   const reset = await comparisonSnapshot();
   assert.deepEqual(reset, start);
+  const background = await evaluate(`(() => {
+    const {right,bottom} = document.querySelector('.compare-canvas').getBoundingClientRect();
+    return {x:right-55,y:bottom-95};
+  })()`);
+  await mouseDrag(background, -28, 45, 2);
+  const cameraPan = await comparisonSnapshot();
+  for (const [index, layer] of cameraPan.entries()) {
+    assert.equal(layer.front, start[index].front);
+    for (const [id, card] of Object.entries(layer.cards)) {
+      assert.equal(card.x - start[index].cards[id].x, -28);
+      assert.equal(card.y - start[index].cards[id].y, 45);
+    }
+  }
+  await mouseDrag(background, 28, -45);
+  assert.deepEqual(await comparisonSnapshot(), start);
+  await evaluate(`document.querySelector('.compare-canvas .node-card').dispatchEvent(new WheelEvent('wheel',{deltaY:-25,bubbles:true,cancelable:true}))`);
+  assert.deepEqual((await comparisonSnapshot()).map((layer, index) => layer.cards[0].y - start[index].cards[0].y), [25,25]);
+  await evaluate("document.querySelector('#compareReset').click()");
+
+  await mouseDrag(background, -640, 0);
+  const originalLimit = await comparisonSnapshot();
+  await mouseDrag(background, -640, 0);
+  assert.deepEqual(await comparisonSnapshot(), originalLimit);
+  await pin('1');
+  await mouseDrag(originalLimit[1].cards[0], 450, 0);
+  const separated = await comparisonSnapshot();
+  assert.deepEqual(separated[0].cards, originalLimit[0].cards);
+  assert.equal(separated[1].cards[0].x - originalLimit[1].cards[0].x, 450);
+  await mouseDrag(background, -640, 0);
+  const expandedLimit = await comparisonSnapshot();
+  assert.ok(expandedLimit[0].cards[0].x < originalLimit[0].cards[0].x - 250);
+  assert.equal(expandedLimit[1].cards[0].x - expandedLimit[0].cards[0].x, 505);
+  await mouseDrag(expandedLimit[1].cards[0], -450, 0);
+  const returned = await comparisonSnapshot();
+  await mouseDrag(background, -640, 0);
+  assert.deepEqual(await comparisonSnapshot(), returned);
+  await mouseDrag({x:background.x-640,y:background.y}, 640, 0);
+  await mouseDrag(background, -640, 0);
+  assert.deepEqual((await comparisonSnapshot()).map(layer => layer.cards), originalLimit.map(layer => layer.cards));
+  await evaluate("document.querySelector('#compareReset').click()");
   await pin('auto');
   await evaluate(`document.querySelector('.compare-canvas [data-side="0"] [data-node-id="1"]').click();
     document.querySelector('.compare-canvas [data-side="1"] [data-node-id="3"]').click();`);

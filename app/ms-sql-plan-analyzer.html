@@ -464,7 +464,7 @@
 
     const I18N = {
       ru: {
-        comparePlans: 'Сравнить планы', planA: 'План 1', planB: 'План 2', fromHistory: 'Выбрать из истории', foreground: 'На переднем плане', lastClicked: 'По щелчку', toggleTree: 'Показать или скрыть дерево операторов', compareHint: 'Тяните план за узел · Ctrl + перетаскивание — ветвь', compareResetHint: 'Восстановить масштаб и исходное положение обоих планов и ветвей',
+        comparePlans: 'Сравнить планы', planA: 'План 1', planB: 'План 2', fromHistory: 'Выбрать из истории', foreground: 'На переднем плане', lastClicked: 'По щелчку', toggleTree: 'Показать или скрыть дерево операторов', compareHint: 'Поле — оба плана · Узел — один план · Ctrl + узел — ветвь', compareResetHint: 'Восстановить масштаб и исходное положение обоих планов и ветвей',
         ownTime: 'Время узла', subtreeTime: 'Время поддерева', descendantTime: 'Потомки', unattributed: 'Без разбивки', timingThread: 'Поток для разбивки',
         allExecutions: 'За все выполнения', actualRowsRead: 'Фактически прочитано за все выполнения', estimatedTotalRows: 'Оценка строк за все выполнения', estimatedExecutions: 'Ожидаемое число выполнений', timingExplanation: 'Яркий цвет показывает время узла, тёмный — время потомков. Штриховка означает, что разбивка недоступна. Знак ≈ обозначает расчёт по таймерам потока. Для разбивки выбран поток с наибольшим временем поддерева. Обмены между потоками, пропуски и противоречия в таймерах могут помешать расчёту.',
         languageName: 'Русский', backToMenu: 'Возврат в меню', history: 'История', language: 'Язык интерфейса', savedPlans: 'Сохранённые планы', clear: 'Очистить',
@@ -489,7 +489,7 @@
         minute: 'мин', second: 'с', millisecond: 'мс', gigabyte: 'ГБ', megabyte: 'МБ', kilobyte: 'КБ', missing: '—'
       },
       en: {
-        comparePlans: 'Compare plans', planA: 'Plan 1', planB: 'Plan 2', fromHistory: 'Choose from history', foreground: 'Foreground', lastClicked: 'Last clicked', toggleTree: 'Show or hide operator tree', compareHint: 'Drag a node to move its plan · Ctrl + drag to move a branch', compareResetHint: 'Restore zoom and the original positions of both plans and branches',
+        comparePlans: 'Compare plans', planA: 'Plan 1', planB: 'Plan 2', fromHistory: 'Choose from history', foreground: 'Foreground', lastClicked: 'Last clicked', toggleTree: 'Show or hide operator tree', compareHint: 'Drag the background to pan both · Drag a node to move its plan · Ctrl + drag for a branch', compareResetHint: 'Restore zoom and the original positions of both plans and branches',
         ownTime: 'Operator time', subtreeTime: 'Subtree time', descendantTime: 'Descendants', unattributed: 'Unattributed', timingThread: 'Timing thread',
         allExecutions: 'All executions', actualRowsRead: 'Actual rows read for all executions', estimatedTotalRows: 'Estimated rows for all executions', estimatedExecutions: 'Estimated executions', timingExplanation: 'Bright shows operator time, dark shows descendants, stripes indicate unavailable attribution. ≈ marks a calculation from worker timers. The split uses the worker with the longest timed subtree. Exchanges, missing timers, and inconsistent timings can prevent attribution. Worker timings may overlap.',
         languageName: 'English', backToMenu: 'Back to menu', history: 'History', language: 'Interface language', savedPlans: 'Saved plans', clear: 'Clear',
@@ -1609,6 +1609,7 @@
         if (!s || !s.roots.length) {
           state.layout = null;
           els.graph.innerHTML = layer ? '' : `<div style="padding:30px;color:var(--muted)">${esc(t('noGraphFromServer'))}</div>`;
+          if (layer) indexLayerGraph();
           els.graph.style.width='100%'; els.graph.style.height='100%'; updateGraphViewport(); return;
         }
         // Inline comparison branches keep the same layout when a card is selected.
@@ -1830,14 +1831,15 @@
         els.canvasWrap.addEventListener('wheel',e=>{e.preventDefault();const scale=e.deltaMode===1?33:e.deltaMode===2?300:1;const deltaX=e.deltaX*scale,deltaY=e.deltaY*scale;if(!e.ctrlKey){els.canvasWrap.scrollBy({left:deltaX,top:deltaY});return;}const old=state.zoom;const factor=Math.exp(-deltaY*.0015);const next=Math.max(.35,Math.min(2.5,old*factor));if(Math.abs(next-old)<.001)return;const rect=els.canvasWrap.getBoundingClientRect();const px=e.clientX-rect.left,py=e.clientY-rect.top;const contentX=(els.canvasWrap.scrollLeft+px)/old,contentY=(els.canvasWrap.scrollTop+py)/old;state.zoom=next;updateZoom();requestAnimationFrame(()=>{els.canvasWrap.scrollLeft=contentX*next-px;els.canvasWrap.scrollTop=contentY*next-py;});},{passive:false});
 
       }
-      // Comparison offsets are in graph units. The layer camera is in viewport pixels.
+      // Branch offsets are in graph units. Layer origins and the shared camera use pixels.
       // Keep offsets separate from the automatic layout so a selection or language
       // change can rebuild the cards without losing a manually aligned branch.
       function indexLayerGraph() {
+        layer.bounds = null;
         layer.cards = new Map($$('.node-card', els.graph).map(card => [card.dataset.id, card]));
         layer.edges = new Map($$('path[data-child]', els.graph).map(edge => [edge.dataset.child, edge]));
-        layer.nodes = new Map(state.layout.mainNodes.map(node => [node.id, node]));
-        if (layer.offsets.size) {
+        layer.nodes = new Map((state.layout?.mainNodes || []).map(node => [node.id, node]));
+        if (layer.nodes.size && layer.offsets.size) {
           for (const id of layer.offsets.keys()) updateLayerNode(id);
           for (const id of layer.edges.keys()) updateLayerEdge(layer.nodes.get(id));
         }
@@ -1860,6 +1862,7 @@
       }
 
       function moveBranch(nodes, dx, dy) {
+        layer.bounds = null;
         for (const node of nodes) {
           const previous = layer.offsets.get(node.id);
           layer.offsets.set(node.id, {x: (previous?.x || 0) + dx, y: (previous?.y || 0) + dy});
@@ -1875,8 +1878,8 @@
         const zoom = comparison.zoom;
         const position = layerPosition(root);
         const horizontalOffset = layer.index === 0 ? -cardW / 8 : cardW / 8;
-        layer.x = els.canvasWrap.clientWidth / 2 + (horizontalOffset - position.x - cardW / 2) * zoom;
-        layer.y = 36 - (position.y - layer.index * cardH / 4) * zoom;
+        layer.x = els.canvasWrap.clientWidth / 2 + (horizontalOffset - position.x - cardW / 2) * zoom - comparison.camera.x;
+        layer.y = 36 - (position.y - layer.index * cardH / 4) * zoom - comparison.camera.y;
         comparison.position(layer);
       }
 
@@ -2209,6 +2212,7 @@
       els.menuBtn.classList.remove('hidden');
       els.historyBtn.classList.remove('hidden');
       const layers = inputs.map(createLayer);
+      const camera = {x:0, y:0};
       let last = layers[0];
       let drag = null;
       let dragged = false;
@@ -2223,14 +2227,47 @@
         railButtons[layer.index].classList.toggle('is-front', isFront);
       });
       const position = layer => {
-        layer.els.graph.style.transform = `translate(${layer.x}px, ${layer.y}px) scale(${comparison.zoom})`;
+        layer.els.graph.style.transform = `translate(${layer.x + camera.x}px, ${layer.y + camera.y}px) scale(${comparison.zoom})`;
       };
+      function graphBounds(layer) {
+        if (layer.bounds) return layer.bounds;
+        const bounds = {left:Infinity, top:Infinity, right:-Infinity, bottom:-Infinity};
+        for (const [id, card] of layer.cards) {
+          const offset = layer.offsets.get(id);
+          const x = card.offsetLeft + (offset?.x || 0);
+          const y = card.offsetTop + (offset?.y || 0);
+          bounds.left = Math.min(bounds.left, x);
+          bounds.top = Math.min(bounds.top, y);
+          bounds.right = Math.max(bounds.right, x + card.offsetWidth);
+          bounds.bottom = Math.max(bounds.bottom, y + card.offsetHeight);
+        }
+        return layer.bounds = bounds;
+      }
+      function panCamera(dx, dy) {
+        const populatedLayers = layers.filter(layer => layer.cards.size);
+        if (!populatedLayers.length) return;
+        const zoom = comparison.zoom;
+        const left = Math.min(...populatedLayers.map(layer => layer.x + graphBounds(layer).left * zoom));
+        const right = Math.max(...populatedLayers.map(layer => layer.x + graphBounds(layer).right * zoom));
+        const top = Math.min(...populatedLayers.map(layer => layer.y + graphBounds(layer).top * zoom));
+        const bottom = Math.max(...populatedLayers.map(layer => layer.y + graphBounds(layer).bottom * zoom));
+        const gap = 24;
+        const constrainPan = (current, delta, start, end) => {
+          // Sort the two edge alignments so small graphs can move inside the viewport.
+          // If the interval shrinks past the current position, let the camera return smoothly.
+          return Math.max(Math.min(start, end, current), Math.min(Math.max(start, end, current), current + delta));
+        };
+        camera.x = constrainPan(camera.x, dx, gap - left, canvas.clientWidth - gap - right);
+        camera.y = constrainPan(camera.y, dy, gap - top, canvas.clientHeight - gap - bottom);
+        layers.forEach(position);
+      }
       function render() {
         layers.forEach(layer => layer.view.renderAll());
       }
       function reset() {
         viewportWidth = canvas.clientWidth;
         comparison.zoom = 1;
+        camera.x = camera.y = 0;
         $('#compareZoom').textContent = '100%';
         for (const layer of layers) {
           layer.offsets.clear();
@@ -2240,7 +2277,7 @@
         }
       }
       comparison = {
-        layers, zoom:1, render, position,
+        layers, camera, zoom:1, render, position,
         activate(layer, fromTree) {
           last = layer;
           syncOrder();
@@ -2294,9 +2331,9 @@
       });
       on(canvas, 'pointerdown', e => {
         if (e.button !== 0 || drag) return;
-        const layer = layerAt(e.target);
         const card = e.target.closest('.node-card');
-        const branch = card && e.ctrlKey ? flatten([layer.nodes.get(card.dataset.id)]) : null;
+        const layer = card ? layerAt(card) : null;
+        const branch = layer && e.ctrlKey ? flatten([layer.nodes.get(card.dataset.id)]) : null;
         drag = {layer, branch, id:e.pointerId, x:e.clientX, y:e.clientY, nextX:e.clientX, nextY:e.clientY};
         dragged = false;
       });
@@ -2305,22 +2342,22 @@
         const {layer, branch, nextX, nextY} = drag;
         const dx = nextX - drag.x, dy = nextY - drag.y;
         if (branch) layer.view.moveBranch(branch, dx / comparison.zoom, dy / comparison.zoom);
-        else {
+        else if (layer) {
           layer.x += dx;
           layer.y += dy;
           position(layer);
-        }
+        } else panCamera(dx, dy);
         drag.x = nextX;
         drag.y = nextY;
       }
-      on(canvas, 'pointermove', e => {
+      on(window, 'pointermove', e => {
         if (drag?.id !== e.pointerId) return;
         drag.nextX = e.clientX;
         drag.nextY = e.clientY;
         if (!dragged) {
           if (Math.abs(drag.nextX-drag.x) + Math.abs(drag.nextY-drag.y) <= 6) return;
           dragged = true;
-          comparison.activate(drag.layer);
+          if (drag.layer) comparison.activate(drag.layer);
           canvas.setPointerCapture(e.pointerId);
           canvas.classList.add('panning');
         }
@@ -2339,10 +2376,7 @@
         if (drag) return;
         const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 300 : 1;
         if (!e.ctrlKey) {
-          const layer = layerAt(e.target);
-          layer.x -= e.deltaX * unit;
-          layer.y -= e.deltaY * unit;
-          position(layer);
+          panCamera(-e.deltaX * unit, -e.deltaY * unit);
           return;
         }
         const old = comparison.zoom;
@@ -2350,9 +2384,11 @@
         const ratio = comparison.zoom / old;
         const rect = canvas.getBoundingClientRect();
         const x = e.clientX - rect.left, y = e.clientY - rect.top;
+        camera.x = x + (camera.x - x) * ratio;
+        camera.y = y + (camera.y - y) * ratio;
         for (const layer of layers) {
-          layer.x = x + (layer.x - x) * ratio;
-          layer.y = y + (layer.y - y) * ratio;
+          layer.x *= ratio;
+          layer.y *= ratio;
           position(layer);
         }
         $('#compareZoom').textContent = Math.round(comparison.zoom * 100) + '%';

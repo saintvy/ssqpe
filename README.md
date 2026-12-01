@@ -54,7 +54,7 @@ No web server is required. The HTML file can be copied to an offline workstation
 
 Select **Compare plans** on the home screen. Choose a saved plan or a local file for each side. Each operator list has its own statement selector, metrics, and details drawer. Use the **Plan 1** and **Plan 2** toolbar buttons to hide or show the lists.
 
-The blue-grey and brown graphs start with their roots a quarter-card apart. Drag a card to move its entire plan, or hold **Ctrl** and drag the card to move just that operator and its descendants. Repeated branches appear in place so each occurrence can be aligned separately. **Ctrl + mouse wheel** zooms both plans around the pointer.
+The blue-grey and brown graphs start with their roots a quarter-card apart. Drag the background or use the mouse wheel to pan both graphs together. The available range follows the current positions of both graphs. Drag a card to move its entire plan, or hold **Ctrl** and drag the card to move just that operator and its descendants. Repeated branches appear in place so each occurrence can be aligned separately. **Ctrl + mouse wheel** zooms both plans around the pointer.
 
 Use **Foreground** to pin either plan above the other. The default **Last clicked** starts with Plan 1 in front. You can select an obscured operator from its own list. **Reset view** restores both roots, all branch positions, and 100% zoom.
 
