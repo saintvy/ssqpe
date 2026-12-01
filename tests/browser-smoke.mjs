@@ -321,7 +321,7 @@ try {
   if (structure.detailsButton || !structure.flagSvg || structure.emojiLanguage) failures.push(`Toolbar or embedded language flags failed: ${JSON.stringify(structure)}`);
   if (structure.buildText!=='SQL Server build test' || !structure.buildTitle || structure.stats.length!==4 || structure.stats[0].text!=='Statement time: 5.85 min' || structure.stats[1].text!=='CPU: 1.56 min' || structure.stats[2].text!=='Compilation: 23 ms' || structure.stats[3].text!=='Peak used grant: 2.00 MB' || !structure.stats[3].title.includes('MaxUsedMemory')) failures.push(`Plan summary metrics failed: ${JSON.stringify(structure)}`);
   if (Math.abs(structure.renameWidth-22)>1 || Math.abs(structure.renameHeight-22)>1 || structure.renameRightError>1 || !structure.renameIcon || structure.renameTitle!=='Rename plan' || structure.renameAria!=='Rename plan') failures.push(`Plan rename control layout failed: ${JSON.stringify(structure)}`);
-  if (structure.version!=='v0.5.2' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
+  if (structure.version!=='v0.5.3' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
   if (structure.toggleFont < 20 || (structure.toggleOpacity !== '0' && !structure.hoverNone) || structure.barBackground === 'rgba(0, 0, 0, 0)' || structure.barMask === 'rgba(0, 0, 0, 0)' || structure.metricsBackground === 'rgba(0, 0, 0, 0)' || Number(structure.metricsZ) <= Number(structure.nameZ) || structure.metricsWidth <= structure.contentsWidth) failures.push(`Tree controls or opaque metric column failed: ${JSON.stringify(structure)}`);
   const subplanPacking = await evaluate(`(() => {
     const zones=Array.from(document.querySelectorAll('.subplan-zone')).map(zone=>({number:zone.dataset.subplanZone,left:zone.offsetLeft,right:zone.offsetLeft+zone.offsetWidth,top:zone.offsetTop,bottom:zone.offsetTop+zone.offsetHeight,center:zone.offsetLeft+zone.offsetWidth/2}));
@@ -766,12 +766,12 @@ try {
   assert.equal(await evaluate("document.querySelector('#foreground').value"), 'auto');
   assert.equal(start[1].cards[0].x - start[0].cards[0].x, 55);
   assert.equal(start[1].cards[0].y - start[0].cards[0].y, 26.5);
-  async function mouseDrag(card, dx, dy, modifiers = 0) {
-    const x = card.x + 12, y = card.y + 12;
+  async function dragPointer(x, y, dx, dy, modifiers = 0) {
     await send('Input.dispatchMouseEvent', {type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1,modifiers});
     await send('Input.dispatchMouseEvent', {type:'mouseMoved',x:x+dx,y:y+dy,button:'left',buttons:1,modifiers});
     await send('Input.dispatchMouseEvent', {type:'mouseReleased',x:x+dx,y:y+dy,button:'left',buttons:0,clickCount:1,modifiers});
   }
+  const mouseDrag = (card, dx, dy, modifiers = 0) => dragPointer(card.x + 12, card.y + 12, dx, dy, modifiers);
   const pin = value => evaluate(`document.querySelector('#foreground').value=${JSON.stringify(value)};document.querySelector('#foreground').dispatchEvent(new Event('change'))`);
   await pin('1');
   await mouseDrag(start[1].cards[1], 48, -22, 2);
@@ -854,10 +854,76 @@ try {
   assert.deepEqual((await comparisonSnapshot()).map(layer => layer.front), [true,false]);
   await pin('auto');
   assert.deepEqual((await comparisonSnapshot()).map(layer => layer.front), [false,true]);
+  const railWidths = () => evaluate("Array.from(document.querySelectorAll('.compare-rail'), rail => rail.getBoundingClientRect().width)");
+  const dragRail = async (side, delta) => {
+    const handle = await evaluate(`(() => {
+      const handle = document.querySelector('.compare-rail[data-side="${side}"] .rail-resizer');
+      const {x,y,width,height} = handle.getBoundingClientRect();
+      const px = x + width / 2, py = y + height / 2;
+      return {x:px,y:py,cursor:getComputedStyle(document.elementFromPoint(px,py)).cursor,label:handle.getAttribute('aria-label')};
+    })()`);
+    assert.equal(handle.cursor, 'col-resize');
+    assert.equal(handle.label, `Resize plan ${side + 1} tree`);
+    await dragPointer(handle.x, handle.y, delta, 0);
+    assert.equal(await evaluate("document.querySelectorAll('.rail-resizer.dragging').length"), 0);
+  };
+  const initialRailWidths = await railWidths();
+  const graphPositions = await comparisonSnapshot();
+  await dragRail(0, 84);
+  assert.deepEqual(await railWidths(), [initialRailWidths[0] + 84, initialRailWidths[1]]);
+  await dragRail(1, -60);
+  const resizedRailWidths = [initialRailWidths[0] + 84, initialRailWidths[1] + 60];
+  assert.deepEqual(await railWidths(), resizedRailWidths);
+  const drawersAlign = () => evaluate(`(() => {
+    const field = document.querySelector('.compare-field').getBoundingClientRect();
+    const drawers = Array.from(document.querySelectorAll('.compare-field .details-drawer.open'), drawer => drawer.getBoundingClientRect());
+    return drawers.length === 2 && drawers[0].left === field.left && drawers[1].right === field.right && drawers[0].right < drawers[1].left;
+  })()`);
+  await retry(async () => {
+    assert.ok(await drawersAlign());
+    const resizedGraphs = await comparisonSnapshot();
+    assert.deepEqual(resizedGraphs.map((layer, index) => layer.cards[0].x - graphPositions[index].cards[0].x), [12,12]);
+  });
+  const drawerTransitions = await evaluate(`(async () => {
+    const results = [];
+    for (const drawer of document.querySelectorAll('.compare-field .details-drawer')) {
+      const field = drawer.parentElement.getBoundingClientRect();
+      const side = Number(drawer.dataset.side);
+      const waitForSlide = async () => {
+        const animations = drawer.getAnimations();
+        await Promise.all(animations.map(animation => animation.finished));
+        return animations.some(animation => animation.transitionProperty === 'transform');
+      };
+      drawer.querySelector('[data-role="closeDetails"]').click();
+      const closing = await waitForSlide();
+      const closed = drawer.getBoundingClientRect();
+      const hidden = getComputedStyle(drawer).visibility === 'hidden';
+      const rail = document.querySelector('.compare-rail[data-side="'+side+'"]');
+      rail.querySelector('.tree-row.selected')?.click();
+      rail.querySelector('.tree-row').click();
+      const opening = await waitForSlide();
+      results.push({closing, opening, hidden, outward:side ? closed.left >= field.right : closed.right <= field.left});
+    }
+    return results;
+  })()`);
+  assert.deepEqual(drawerTransitions, Array.from({length:2}, () => ({closing:true, opening:true, hidden:true, outward:true})));
+  assert.ok(await drawersAlign());
+  await evaluate(`(() => { const button = document.querySelector('.rail-toggle[data-side="0"]'); button.click(); button.click(); })()`);
+  assert.deepEqual(await railWidths(), resizedRailWidths);
+  const constrainedWidths = await evaluate(`Array.from(document.querySelectorAll('.rail-resizer'), handle => {
+    handle.dispatchEvent(new KeyboardEvent('keydown', {key:'End', cancelable:true}));
+    return [Number(handle.getAttribute('aria-valuenow')), Number(handle.getAttribute('aria-valuemax'))];
+  })`);
+  assert.ok(constrainedWidths.every(([width, max]) => width === max));
+  assert.ok(await evaluate("document.querySelector('.compare-canvas').clientWidth >= 220"));
   await send('Emulation.setDeviceMetricsOverride', {width:390, height:800, deviceScaleFactor:1, mobile:false});
   await retry(async () => assert.equal(await evaluate("document.querySelectorAll('.compare-rail.hidden').length"), 2));
-  await evaluate("document.querySelector('.rail-toggle[data-side=\"0\"]').click(); document.querySelector('.compare-rail[data-side=\"0\"] .tree-row').click()");
-  assert.ok(await evaluate("document.querySelector('.compare-rail[data-side=\"0\"]').classList.contains('hidden') && document.querySelector('.compare-field .details-drawer[data-side=\"0\"]').classList.contains('open')"));
+  await evaluate("document.querySelector('.rail-toggle[data-side=\"1\"]').click()");
+  const narrowWidth = (await railWidths())[1];
+  await dragRail(1, 36);
+  assert.equal((await railWidths())[1], narrowWidth - 36);
+  await evaluate("document.querySelector('.rail-toggle[data-side=\"0\"]').click(); document.querySelector('.compare-rail[data-side=\"0\"] .tree-row:not(.selected)').click()");
+  assert.ok(await evaluate("document.querySelectorAll('.compare-rail.hidden').length === 2 && document.querySelector('.compare-field .details-drawer[data-side=\"0\"]').classList.contains('open')"));
   await send('Emulation.clearDeviceMetricsOverride');
   await evaluate("document.querySelector('#menuBtn').click(); document.querySelector('#homeHistoryList .history-item').click()");
   await retry(async () => assert.equal(await evaluate("document.querySelector('#viewer').classList.contains('visible') && !document.querySelector('.compare-canvas .graph')"), true));

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-01
+
+### Added
+
+- Resize either operator tree in comparison mode by dragging its inner edge. The details drawers slide in from the corresponding edges of the graph.
+
 ## [0.5.2] - 2026-12-01
 
 ### Added

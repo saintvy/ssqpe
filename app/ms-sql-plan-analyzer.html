@@ -289,7 +289,7 @@
     .picker-error:empty { display: none; }
     [data-side="0"] { --plan-color: #85bde6; }
     [data-side="1"] { --plan-color: #eeb481; }
-    .comparison { --rail-width: min(25vw, 355px); display: grid; grid-template: auto minmax(0,1fr) / auto minmax(0,1fr) auto; min-height: 0; }
+    .comparison { display: grid; grid-template: auto minmax(0,1fr) / auto minmax(0,1fr) auto; min-height: 0; }
     .compare-toolbar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: #141923; border-bottom: 1px solid var(--border); }
     .layer-switch { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: var(--muted); }
     .layer-switch select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px; }
@@ -297,9 +297,14 @@
     .rail-toggle.is-front { border-color: var(--plan-color); }
     .compare-hint { color: var(--muted); font-size: 12px; }
     .rail-toggle[aria-expanded="false"] { background: transparent; }
-    .compare-rail { width: var(--rail-width); border-inline: 1px solid var(--border); grid-row: 2; }
-    .compare-rail[data-side="0"] { grid-column: 1; }
-    .compare-rail[data-side="1"] { grid-column: 3; }
+    .compare-rail { position: relative; grid-row: 2; }
+    .compare-rail[data-side="0"] { grid-column: 1; padding-right: 6px; }
+    .compare-rail[data-side="1"] { grid-column: 3; padding-left: 6px; }
+    .rail-resizer { position: absolute; inset-block: 0; width: 6px; touch-action: none; user-select: none; }
+    .compare-rail[data-side="0"] .rail-resizer { right: 0; border-left: 0; border-right-color: var(--border); }
+    .compare-rail[data-side="1"] .rail-resizer { left: 0; }
+    .compare-rail .rail-resizer:is(:hover, .dragging, :focus-visible) { background: #263650; border-color: var(--accent); }
+    .rail-resizer:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
     .compare-rail .plan-head { border-top: 2px solid var(--plan-color); }
     .compare-rail .tree-metrics { flex-basis: 126px; width: 126px; }
     .compare-rail .tree-bar { flex: 1; }
@@ -336,7 +341,7 @@
       .drop-card { width: 100%; padding: 14px; }
       .drop-icon { display: none; }
       .compare-field:has(.details-drawer.open ~ .details-drawer.open) .details-drawer { width: 45%; }
-      .comparison .compare-rail { position: relative; z-index: 35; width: min(270px, 72vw); }
+      .comparison .compare-rail { z-index: 35; }
       .comparison { grid-template-columns: minmax(0,1fr); }
       .comparison .compare-field, .comparison .compare-rail { grid-column: 1; }
       .comparison .compare-rail[data-side="1"] { justify-self: end; }
@@ -364,7 +369,7 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.2</small></div>
+      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.3</small></div>
       <div class="top-actions">
         <button class="btn hidden" id="menuBtn" data-i18n="backToMenu"></button>
         <button class="btn hidden" id="historyBtn"><span data-i18n="history"></span> <span id="historyCount"></span></button>
@@ -475,6 +480,7 @@
 
     const I18N = {
       ru: {
+        resizePlanTree: 'Изменить ширину дерева плана {number}',
         graphSettings: 'Настройки графа', showUnusedAdaptiveBranches: 'Показывать невыбранные ветки Adaptive Join',
         unusedAdaptiveBranch: 'Ветка Adaptive Join не использовалась',
         comparePlans: 'Сравнить планы', planA: 'План 1', planB: 'План 2', fromHistory: 'Выбрать из истории', foreground: 'На переднем плане', lastClicked: 'По щелчку', toggleTree: 'Показать или скрыть дерево операторов', compareHint: 'Поле — оба плана · Узел — один план · Ctrl + узел — ветвь', compareResetHint: 'Восстановить масштаб и исходное положение обоих планов и ветвей',
@@ -502,6 +508,7 @@
         minute: 'мин', second: 'с', millisecond: 'мс', gigabyte: 'ГБ', megabyte: 'МБ', kilobyte: 'КБ', missing: '—'
       },
       en: {
+        resizePlanTree: 'Resize plan {number} tree',
         graphSettings: 'Graph settings', showUnusedAdaptiveBranches: 'Show unchosen Adaptive Join branches',
         unusedAdaptiveBranch: 'Adaptive Join branch did not run',
         comparePlans: 'Compare plans', planA: 'Plan 1', planB: 'Plan 2', fromHistory: 'Choose from history', foreground: 'Foreground', lastClicked: 'Last clicked', toggleTree: 'Show or hide operator tree', compareHint: 'Drag the background to pan both · Drag a node to move its plan · Ctrl + drag for a branch', compareResetHint: 'Restore zoom and the original positions of both plans and branches',
@@ -2235,9 +2242,16 @@
         }
       }
       const rail = document.createElement('aside');
+      rail.id = `compareRail-${index}`;
       rail.className = 'sidebar compare-rail';
       rail.dataset.side = index;
-      rail.append(layerEls.planSidebar);
+      const resizer = document.createElement('div');
+      resizer.className = 'resizer rail-resizer';
+      resizer.tabIndex = 0;
+      resizer.setAttribute('role', 'separator');
+      resizer.setAttribute('aria-orientation', 'vertical');
+      resizer.setAttribute('aria-controls', rail.id);
+      rail.append(layerEls.planSidebar, resizer);
       layerEls.planSidebar.classList.remove('hidden');
       const links = document.createElement('div');
       links.className = 'compare-links';
@@ -2253,7 +2267,7 @@
       graph.dataset.side = index;
       canvas.append(graph);
       const viewState = Object.assign(newPlanState(), {plan:input.plan, currentXml:input.xml, currentFile:input.name, screen:'viewer'});
-      const layer = {index, els:layerEls, rail, offsets:new Map(), statements:new Map(), x:0, y:0};
+      const layer = {index, els:layerEls, rail, resizer, preferredRailWidth:null, offsets:new Map(), statements:new Map(), x:0, y:0};
       layer.view = createPlanView(layerEls, viewState, layer);
       return layer;
     }
@@ -2323,7 +2337,12 @@
         layers.forEach(position);
       }
       function render() {
-        layers.forEach(layer => layer.view.renderAll());
+        layers.forEach(layer => {
+          const label = t('resizePlanTree', {number:layer.index + 1});
+          layer.resizer.title = label;
+          layer.resizer.setAttribute('aria-label', label);
+          layer.view.renderAll();
+        });
       }
       function reset() {
         viewportWidth = canvas.clientWidth;
@@ -2357,6 +2376,63 @@
       syncOrder();
       on(foreground, 'change', syncOrder);
       on($('#compareReset'), 'click', reset);
+      function railWidths() {
+        const width = compareScreen.clientWidth;
+        if (narrow.matches) {
+          return {min:Math.min(220, Math.round(width * .45)), max:Math.floor(width * .72), initial:Math.min(270, Math.floor(width * .72))};
+        }
+        // Leave room for the graph when both trees are fully extended.
+        return {
+          min:Math.min(220, Math.round(width / 4)),
+          max:Math.floor(Math.min(width * .38, (width - 220) / 2)),
+          initial:Math.min(355, width / 4)
+        };
+      }
+      function sizeRail(layer, requested = layer.preferredRailWidth) {
+        const {min, max, initial} = railWidths();
+        const width = Math.max(min, Math.min(max, requested ?? initial));
+        layer.rail.style.width = `${width}px`;
+        layer.resizer.setAttribute('aria-valuemin', min);
+        layer.resizer.setAttribute('aria-valuemax', max);
+        layer.resizer.setAttribute('aria-valuenow', Math.round(width));
+        return width;
+      }
+      for (const layer of layers) {
+        const {rail, resizer, index} = layer;
+        const direction = index === 0 ? 1 : -1;
+        let resize = null;
+        sizeRail(layer);
+        on(resizer, 'pointerdown', e => {
+          if (e.button !== 0 || resize) return;
+          resize = {id:e.pointerId, x:e.clientX, width:rail.getBoundingClientRect().width};
+          resizer.setPointerCapture(e.pointerId);
+          resizer.classList.add('dragging');
+        });
+        on(resizer, 'pointermove', e => {
+          if (e.pointerId !== resize?.id) return;
+          layer.preferredRailWidth = sizeRail(layer, resize.width + (e.clientX - resize.x) * direction);
+        });
+        on(resizer, 'lostpointercapture', e => {
+          if (e.pointerId !== resize?.id) return;
+          resize = null;
+          resizer.classList.remove('dragging');
+        });
+        on(resizer, 'keydown', e => {
+          let requested;
+          const step = 16 * direction;
+          const width = rail.getBoundingClientRect().width;
+          switch (e.key) {
+            case 'ArrowLeft': requested = width - step; break;
+            case 'ArrowRight': requested = width + step; break;
+            case 'Home': requested = railWidths().min; break;
+            case 'End': requested = railWidths().max; break;
+            default: return;
+          }
+          e.preventDefault();
+          layer.preferredRailWidth = sizeRail(layer, requested);
+        });
+      }
+      on(window, 'resize', () => layers.forEach(layer => sizeRail(layer)));
       function showRail(index, visible) {
         layers[index].rail.classList.toggle('hidden', !visible);
         railButtons[index].setAttribute('aria-expanded', visible);

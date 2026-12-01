@@ -54,7 +54,7 @@ Under **Graph settings** on the home screen, **Show unchosen Adaptive Join branc
 
 ## Comparing two plans
 
-Select **Compare plans** on the home screen. Choose a saved plan or a local file for each side. Each operator list has its own statement selector, metrics, and details drawer. Use the **Plan 1** and **Plan 2** toolbar buttons to hide or show the lists.
+Select **Compare plans** on the home screen. Choose a saved plan or a local file for each side. Each operator list has its own statement selector, metrics, and details drawer. Use the **Plan 1** and **Plan 2** toolbar buttons to hide or show the lists. Drag the inner edge of either list to resize it, or focus the divider and use the left and right arrow keys.
 
 The blue-grey and brown graphs start with their roots a quarter-card apart. Drag the background or use the mouse wheel to pan both graphs together. The available range follows the current positions of both graphs. Drag a card to move its entire plan, or hold **Ctrl** and drag the card to move just that operator and its descendants. Repeated branches appear in place so each occurrence can be aligned separately. **Ctrl + mouse wheel** zooms both plans around the pointer.
 
