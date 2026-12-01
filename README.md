@@ -33,6 +33,8 @@ No web server is required. The HTML file can be copied to an offline workstation
 
 ## Controls
 
+Hover over the question mark beside the language selector to see the keyboard shortcuts for the main menu and the plan viewer.
+
 | Action | Control |
 | --- | --- |
 | Pan the graph | Drag with the left mouse button |
@@ -49,6 +51,7 @@ No web server is required. The HTML file can be copied to an offline workstation
 | Clear the selected operator | Click it again or click empty graph space |
 | Keep details closed | Select **Keep details hidden** in the details drawer |
 | Reset graph position and zoom | Select **Reset view** |
+| Return to the main menu | Press **Esc** while viewing one or two plans |
 
 Under **Graph settings** on the home screen, **Show unchosen Adaptive Join branches** is enabled by default. Unchosen branches appear with muted cards and edges. Clear the checkbox to exclude them from the layout in both single-plan and comparison graphs. Adaptive Join cards show the runtime choice as **HMatch** or **NLoops** when available. Estimated plans show all branches.
 

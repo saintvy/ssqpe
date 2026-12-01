@@ -44,6 +44,18 @@
     .btn:disabled { opacity: .48; cursor: default; }
     .btn.primary { color: #07131c; border-color: transparent; background: var(--accent); font-weight: 700; }
     .btn.danger { color: #ffb6bc; }
+    .shortcuts-help { position: relative; flex: none; display: grid; place-items: center; }
+    .shortcuts-button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; font-size: 15px; }
+    .shortcuts-button:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+    .shortcuts-popup { position: absolute; z-index: 75; top: 100%; right: 0; width: min(410px, calc(100vw - 24px)); padding-top: 8px; visibility: hidden; opacity: 0; transition: opacity .12s, visibility 0s .12s; }
+    .shortcuts-help:not(.dismissed):is(:hover, :focus-within) .shortcuts-popup { visibility: visible; opacity: 1; transition-delay: .24s; }
+    .shortcuts-help:not(.dismissed):focus-within .shortcuts-popup { transition-delay: 0s; }
+    .shortcuts-panel { max-height: calc(100vh - 58px); overflow: auto; padding: 13px 15px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 26px rgb(0 0 0 / 40%); font-size: 12px; }
+    .shortcuts-panel section + section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .shortcuts-panel h3 { margin: 0 0 8px; color: var(--muted); font-size: 11px; text-align: center; }
+    .shortcuts-panel dl { margin: 0; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); align-items: baseline; gap: 7px 12px; }
+    .shortcuts-panel dd { margin: 0; }
+    .shortcuts-panel kbd { display: inline-block; padding: 0 4px; border: 1px solid #46536a; border-radius: 4px; background: var(--surface-2); font: 11px/1.5 ui-monospace, monospace; }
     .file-input { display: none; }
     .workspace { display: grid; grid-template-columns: var(--left-width) 6px minmax(0, 1fr); min-height: 0; }
     .sidebar { min-width: 0; background: var(--surface); overflow: hidden; }
@@ -358,12 +370,14 @@
     }
     @media (max-width: 500px) {
       .topbar { gap: 5px; padding-inline: 6px; }
-      .top-actions { gap: 4px; }
+      .top-actions { gap: 4px; min-width: 0; }
+      .top-actions > .btn { min-width: 0; padding-inline: 7px; overflow: hidden; text-overflow: ellipsis; }
       .app-version { display: none; }
-      .language-control { min-width: 48px; width: 48px; }
+      .language-control { flex: none; min-width: 48px; width: 48px; }
       .language-select { padding-left: 29px; }
     }
     @media (prefers-reduced-motion: reduce) { .compare-field .details-drawer { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .shortcuts-popup { transition-property: visibility; } }
     @media (max-width: 850px) {
       :root { --left-width: 310px; }
       .brand-title { display: none; }
@@ -377,11 +391,35 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.5</small></div>
+      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.6</small></div>
       <div class="top-actions">
         <button class="btn hidden" id="menuBtn" data-i18n="backToMenu"></button>
         <button class="btn hidden" id="historyBtn"><span data-i18n="history"></span> <span id="historyCount"></span></button>
         <label class="language-control"><span class="language-flag" id="languageFlag" aria-hidden="true"></span><select class="language-select" id="languageSelect" data-i18n-title="language"></select></label>
+        <div class="shortcuts-help" id="shortcutsHelp">
+          <button type="button" class="btn shortcuts-button" id="shortcutsBtn" data-i18n-aria="shortcuts" aria-describedby="shortcutsPopup"><span aria-hidden="true">❔</span></button>
+          <div class="shortcuts-popup" id="shortcutsPopup" role="tooltip">
+            <div class="shortcuts-panel">
+              <section>
+                <h3 data-i18n="shortcutsHome"></h3>
+                <dl>
+                  <dt><kbd>Ctrl</kbd></dt><dd data-i18n="shortcutCompare"></dd>
+                </dl>
+              </section>
+              <section>
+                <h3 data-i18n="shortcutsViewer"></h3>
+                <dl>
+                  <dt><kbd>Esc</kbd></dt><dd data-i18n="shortcutBack"></dd>
+                  <dt><kbd>Ctrl</kbd> + <span data-i18n="shortcutWheel"></span></dt><dd data-i18n="shortcutZoom"></dd>
+                  <dt><kbd>Ctrl</kbd> + <span data-i18n="shortcutDragNode"></span></dt><dd data-i18n="shortcutMoveBranch"></dd>
+                  <dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd data-i18n="shortcutResize"></dd>
+                  <dt><kbd>Home</kbd> / <kbd>End</kbd></dt><dd data-i18n="shortcutResizeLimits"></dd>
+                  <dt><kbd>Enter</kbd> / <kbd>Esc</kbd></dt><dd data-i18n="shortcutRename"></dd>
+                </dl>
+              </section>
+            </div>
+          </div>
+        </div>
         <input class="file-input" id="fileInput" type="file" accept=".sqlplan,.xml,.sqplan,text/xml,application/xml">
       </div>
     </header>
@@ -494,6 +532,13 @@
 
     const I18N = {
       ru: {
+        shortcuts: 'Горячие клавиши', shortcutsHome: 'Основное меню', shortcutsViewer: 'Режим просмотра',
+        shortcutCompare: 'Временно включить выбор планов для сравнения', shortcutBack: 'Вернуться в основное меню',
+        shortcutWheel: 'колесо мыши', shortcutZoom: 'Изменить масштаб графа',
+        shortcutDragNode: 'перетащить узел', shortcutMoveBranch: 'Переместить ветку при сравнении',
+        shortcutResize: 'Изменить ширину дерева при фокусе на границе панели сравнения',
+        shortcutResizeLimits: 'Установить минимальную или максимальную ширину на той же границе',
+        shortcutRename: 'Сохранить или отменить переименование плана',
         compareSaved: 'Сравнить',
         resizePlanTree: 'Изменить ширину дерева плана {number}',
         graphSettings: 'Настройки графа', showUnusedAdaptiveBranches: 'Показывать невыбранные ветки Adaptive Join',
@@ -523,6 +568,13 @@
         minute: 'мин', second: 'с', millisecond: 'мс', gigabyte: 'ГБ', megabyte: 'МБ', kilobyte: 'КБ', missing: '—'
       },
       en: {
+        shortcuts: 'Keyboard shortcuts', shortcutsHome: 'Main menu', shortcutsViewer: 'Plan viewer',
+        shortcutCompare: 'Temporarily select saved plans for comparison', shortcutBack: 'Return to the main menu',
+        shortcutWheel: 'mouse wheel', shortcutZoom: 'Zoom the graph',
+        shortcutDragNode: 'drag a node', shortcutMoveBranch: 'Move a branch in comparison mode',
+        shortcutResize: 'Resize a tree with its divider focused in comparison mode',
+        shortcutResizeLimits: 'Set minimum or maximum width on the focused divider',
+        shortcutRename: 'Save or cancel a plan rename',
         compareSaved: 'Compare',
         resizePlanTree: 'Resize plan {number} tree',
         graphSettings: 'Graph settings', showUnusedAdaptiveBranches: 'Show unchosen Adaptive Join branches',
@@ -2215,12 +2267,21 @@
     els.homeHistoryList.addEventListener('dragend',()=>{historyDrag=null;clearHistoryDropMarkers();});
     els.clearHistoryBtn.onclick=els.homeClearHistoryBtn.onclick=clearHistory;
     els.languageSelect.onchange=()=>{locale=els.languageSelect.value;localStorage.setItem('sql-plan-language',locale);applyI18n();};
+    const shortcutsHelp = $('#shortcutsHelp');
+    const shortcutsBtn = $('#shortcutsBtn');
+    const showShortcuts = () => shortcutsHelp.classList.remove('dismissed');
+    shortcutsHelp.addEventListener('pointerenter', showShortcuts);
+    shortcutsBtn.addEventListener('focus', showShortcuts);
+    shortcutsBtn.onclick = () => {
+      showShortcuts();
+      shortcutsBtn.focus();
+    };
     window.addEventListener('keydown', e => {
-      if (e.key !== 'Escape' || picker.open) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || picker.open) return;
+      shortcutsHelp.classList.add('dismissed');
       if (els.queryModal.classList.contains('open')) els.queryModal.classList.remove('open');
       else if (els.historyPanel.classList.contains('open')) openHistory(false);
-      else if (comparison) comparison.closeDetails();
-      else { els.detailsDrawer.classList.remove('open'); singleView.updateGraphViewport(); }
+      else if (comparison || state.screen === 'viewer') showHome();
     });
 
     let resizing=false;
@@ -2450,7 +2511,6 @@
           syncOrder();
           if (fromTree && narrow.matches) showRail(layer.index, false);
         },
-        closeDetails() { layers.forEach(layer => layer.els.detailsDrawer.classList.remove('open')); },
         dispose() {
           events.abort();
           resizeObserver.disconnect();

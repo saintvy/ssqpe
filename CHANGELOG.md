@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-12-01
+
+### Added
+
+- Press Esc to return to the main menu from either graph view.
+- The question mark beside the language selector lists shortcuts for the main menu and the plan viewer.
+
 ## [0.5.5] - 2026-12-01
 
 ### Added

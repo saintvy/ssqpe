@@ -327,7 +327,7 @@ try {
   if (structure.detailsButton || !structure.flagSvg || structure.emojiLanguage) failures.push(`Toolbar or embedded language flags failed: ${JSON.stringify(structure)}`);
   if (structure.buildText!=='SQL Server build test' || !structure.buildTitle || structure.stats.length!==4 || structure.stats[0].text!=='Statement time: 5.85 min' || structure.stats[1].text!=='CPU: 1.56 min' || structure.stats[2].text!=='Compilation: 23 ms' || structure.stats[3].text!=='Peak used grant: 2.00 MB' || !structure.stats[3].title.includes('MaxUsedMemory')) failures.push(`Plan summary metrics failed: ${JSON.stringify(structure)}`);
   if (Math.abs(structure.renameWidth-22)>1 || Math.abs(structure.renameHeight-22)>1 || structure.renameRightError>1 || !structure.renameIcon || structure.renameTitle!=='Rename plan' || structure.renameAria!=='Rename plan') failures.push(`Plan rename control layout failed: ${JSON.stringify(structure)}`);
-  if (structure.version!=='v0.5.5' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
+  if (structure.version!=='v0.5.6' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
   if (structure.toggleFont < 20 || (structure.toggleOpacity !== '0' && !structure.hoverNone) || structure.barBackground === 'rgba(0, 0, 0, 0)' || structure.barMask === 'rgba(0, 0, 0, 0)' || structure.metricsBackground === 'rgba(0, 0, 0, 0)' || Number(structure.metricsZ) <= Number(structure.nameZ) || structure.metricsWidth <= structure.contentsWidth) failures.push(`Tree controls or opaque metric column failed: ${JSON.stringify(structure)}`);
   const subplanPacking = await evaluate(`(() => {
     const zones=Array.from(document.querySelectorAll('.subplan-zone')).map(zone=>({number:zone.dataset.subplanZone,left:zone.offsetLeft,right:zone.offsetLeft+zone.offsetWidth,top:zone.offsetTop,bottom:zone.offsetTop+zone.offsetHeight,center:zone.offsetLeft+zone.offsetWidth/2}));
@@ -1031,7 +1031,59 @@ try {
   await ctrl(false);
   assert.deepEqual(await comparedSavedNames(), ['comparison', 'partial']);
 
-  await returnHomeWithSavedPair();
+  const pressEscape = async () => {
+    const key = {key:'Escape', code:'Escape', windowsVirtualKeyCode:27};
+    await send('Input.dispatchKeyEvent', {...key, type:'rawKeyDown'});
+    await send('Input.dispatchKeyEvent', {...key, type:'keyUp'});
+  };
+  const homeIsVisible = () => evaluate(`
+    !document.getElementById('homeSidebar').classList.contains('hidden') &&
+    !document.getElementById('emptyState').classList.contains('hidden') &&
+    !document.getElementById('viewer').classList.contains('visible') &&
+    document.getElementById('comparison').classList.contains('hidden')
+  `);
+  await evaluate("document.querySelector('.compare-canvas .node-card').click()");
+  assert.ok(await evaluate("document.querySelector('.compare-field .details-drawer.open') !== null"));
+  await pressEscape();
+  assert.ok(await homeIsVisible());
+  await clickSaved(savedPair[0]);
+  await evaluate("document.getElementById('rawPlanBtn').click()");
+  await pressEscape();
+  assert.ok(await evaluate("document.getElementById('viewer').classList.contains('visible') && !document.getElementById('queryModal').classList.contains('open')"));
+  await evaluate("document.querySelector('#graph .node-card').click()");
+  assert.ok(await evaluate("document.getElementById('detailsDrawer').classList.contains('open')"));
+  await pressEscape();
+  assert.ok(await homeIsVisible());
+
+  const shortcutsVisible = () => evaluate("getComputedStyle(document.getElementById('shortcutsPopup')).visibility === 'visible'");
+  const shortcutsButton = await evaluate(`(() => {
+    const control = document.getElementById('shortcutsBtn');
+    const {x,y,width,height} = control.getBoundingClientRect();
+    return {x:x+width/2,y:y+height/2,label:control.getAttribute('aria-label')};
+  })()`);
+  assert.equal(shortcutsButton.label, 'Keyboard shortcuts');
+  assert.equal(await shortcutsVisible(), false);
+  await send('Input.dispatchMouseEvent', {type:'mouseMoved',x:shortcutsButton.x,y:shortcutsButton.y});
+  await retry(async () => assert.equal(await shortcutsVisible(), true));
+  const shortcutHeadings = () => evaluate("Array.from(document.querySelectorAll('#shortcutsPopup h3'), heading => [heading.textContent, getComputedStyle(heading).textAlign])");
+  assert.deepEqual(await shortcutHeadings(), [['Main menu','center'], ['Plan viewer','center']]);
+  await pressEscape();
+  await retry(async () => assert.equal(await shortcutsVisible(), false));
+  await send('Input.dispatchMouseEvent', {type:'mouseMoved',x:2,y:2});
+  await evaluate("document.getElementById('shortcutsBtn').click()");
+  assert.equal(await shortcutsVisible(), true);
+  assert.ok(await homeIsVisible());
+  const changeLanguage = locale => evaluate(`(() => {
+    const select = document.getElementById('languageSelect');
+    select.value = ${JSON.stringify(locale)};
+    select.dispatchEvent(new Event('change'));
+  })()`);
+  await changeLanguage('ru');
+  assert.deepEqual(await shortcutHeadings(), [['Основное меню','center'], ['Режим просмотра','center']]);
+  await changeLanguage('en');
+  await pressEscape();
+  await retry(async () => assert.equal(await shortcutsVisible(), false));
+
   await send('Page.enable');
   const clearSavedPlans = async accept => {
     const opening = new Promise(resolve => {
