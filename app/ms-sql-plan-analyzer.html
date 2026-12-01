@@ -49,8 +49,11 @@
     .sidebar { min-width: 0; background: var(--surface); overflow: hidden; }
     .plan-sidebar { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
     .home-sidebar { height: 100%; display: grid; grid-template-rows: auto minmax(0,1fr); }
-    .home-sidebar-head { display: flex; align-items: center; gap: 8px; padding: 13px 14px; border-bottom: 1px solid var(--border); }
-    .home-sidebar-head h2 { margin: 0; flex: 1; font-size: 15px; }
+    .home-sidebar-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 13px 14px; border-bottom: 1px solid var(--border); }
+    .home-sidebar-head h2 { margin: 0; flex: 1 1 auto; font-size: 15px; }
+    .home-history-actions { display: flex; gap: 8px; margin-left: auto; }
+    #homeCompareBtn[aria-pressed="true"] { border-color: var(--accent); background: #1b3145; }
+    #homeCompareBtn.latched { box-shadow: inset 0 0 0 1px var(--accent); }
     .resizer { cursor: col-resize; background: transparent; border-left: 1px solid var(--border); border-right: 1px solid transparent; }
     .resizer:hover, .resizer.dragging { background: #263650; border-color: var(--accent); }
     .plan-head { padding: 13px 14px 11px; border-bottom: 1px solid var(--border); }
@@ -260,11 +263,15 @@
     .history-item { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; padding: 10px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
     .history-item:hover { background: var(--surface-2); border-color: var(--border); }
     #homeHistoryList .history-item[draggable="true"] { cursor: grab; user-select: none; }
+    #homeHistoryList.comparing .history-item[draggable="true"] { cursor: pointer; }
+    #homeHistoryList .history-item.compare-selected { background: #1b3145; border-color: var(--accent); }
     #homeHistoryList .history-item.dragging { opacity: .42; cursor: grabbing; }
     #homeHistoryList .history-item.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
     #homeHistoryList .history-item.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
-    .history-name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .history-meta { color: var(--muted); font-size: 11px; margin-top: 3px; }
+    .history-plan { min-width: 0; border: 0; padding: 0; background: none; color: inherit; text-align: left; cursor: inherit; }
+    .history-plan:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; }
+    .history-name { display: block; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .history-meta { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
     .history-delete { align-self: center; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 6px; }
     .history-delete:hover { color: var(--danger); }
     .overlay { display: none; position: fixed; inset: 54px 0 0; z-index: 60; background: rgba(0,0,0,.38); }
@@ -370,7 +377,7 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.4</small></div>
+      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.5</small></div>
       <div class="top-actions">
         <button class="btn hidden" id="menuBtn" data-i18n="backToMenu"></button>
         <button class="btn hidden" id="historyBtn"><span data-i18n="history"></span> <span id="historyCount"></span></button>
@@ -382,7 +389,13 @@
     <div class="workspace">
       <aside class="sidebar">
         <div class="home-sidebar" id="homeSidebar">
-          <div class="home-sidebar-head"><h2 data-i18n="savedPlans"></h2><button class="btn danger" id="homeClearHistoryBtn" data-i18n="clear"></button></div>
+          <div class="home-sidebar-head">
+            <h2 data-i18n="savedPlans"></h2>
+            <div class="home-history-actions">
+              <button class="btn" id="homeCompareBtn" aria-pressed="false" data-i18n="compareSaved"></button>
+              <button class="btn danger" id="homeClearHistoryBtn" data-i18n="clear"></button>
+            </div>
+          </div>
           <div class="history-list" id="homeHistoryList"></div>
         </div>
         <div class="plan-sidebar hidden" id="planSidebar">
@@ -481,6 +494,7 @@
 
     const I18N = {
       ru: {
+        compareSaved: 'Сравнить',
         resizePlanTree: 'Изменить ширину дерева плана {number}',
         graphSettings: 'Настройки графа', showUnusedAdaptiveBranches: 'Показывать невыбранные ветки Adaptive Join',
         unusedAdaptiveBranch: 'Ветка Adaptive Join не использовалась',
@@ -509,6 +523,7 @@
         minute: 'мин', second: 'с', millisecond: 'мс', gigabyte: 'ГБ', megabyte: 'МБ', kilobyte: 'КБ', missing: '—'
       },
       en: {
+        compareSaved: 'Compare',
         resizePlanTree: 'Resize plan {number} tree',
         graphSettings: 'Graph settings', showUnusedAdaptiveBranches: 'Show unchosen Adaptive Join branches',
         unusedAdaptiveBranch: 'Adaptive Join branch did not run',
@@ -554,7 +569,7 @@
     const $ = (s, root = document) => root.querySelector(s);
     const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
     const els = Object.fromEntries([
-      'fileInput','menuBtn','historyBtn','historyCount','languageSelect','languageFlag','chooseBtn','planNameInput','pasteBox','parsePasteBtn','dropCard','emptyState','viewer','homeSidebar','homeHistoryList','homeClearHistoryBtn','planSidebar','planTitle','planTitleInput','renamePlanBtn','planMeta','planStats','statementTabs','metricSwitch','metricNotice','expandAllBtn','tree','main','canvasWrap','graphStage','graph','queryBtn','rawPlanBtn','fitBtn','zoomLabel','detailsDrawer','detailsHandle','hideDetailsCheck','drawerTitle','drawerSubtitle','drawerBody','closeDetails','historyPanel','historyList','clearHistoryBtn','closeHistory','overlay','queryModal','queryText','textModalTitle','copyTextBtn','closeQuery','toast','resizer'
+      'fileInput','menuBtn','historyBtn','historyCount','languageSelect','languageFlag','chooseBtn','planNameInput','pasteBox','parsePasteBtn','dropCard','emptyState','viewer','homeSidebar','homeHistoryList','homeCompareBtn','homeClearHistoryBtn','planSidebar','planTitle','planTitleInput','renamePlanBtn','planMeta','planStats','statementTabs','metricSwitch','metricNotice','expandAllBtn','tree','main','canvasWrap','graphStage','graph','queryBtn','rawPlanBtn','fitBtn','zoomLabel','detailsDrawer','detailsHandle','hideDetailsCheck','drawerTitle','drawerSubtitle','drawerBody','closeDetails','historyPanel','historyList','clearHistoryBtn','closeHistory','overlay','queryModal','queryText','textModalTitle','copyTextBtn','closeQuery','toast','resizer'
     ].map(id => [id, document.getElementById(id)]));
     const showUnusedAdaptiveBranches = $('#showUnusedAdaptiveBranches');
     const adaptiveBranchesSetting = 'sql-plan-show-unused-adaptive-branches';
@@ -580,6 +595,7 @@
     });
     const state = newPlanState();
     state.history = [];
+    const homeCompare = {latched:false, ctrl:false, selected:new Set()};
     let comparison = null;
 
     function applyI18n() {
@@ -1970,14 +1986,34 @@
       return {renderAll, updateZoom, centerGraphNode, updateGraphViewport, finishPlanRename, selectNode, resetLayerPosition, moveBranch};
     }
 
+    function renderHomeCompare() {
+      const active = homeCompare.latched || homeCompare.ctrl;
+      els.homeCompareBtn.setAttribute('aria-pressed', active);
+      els.homeCompareBtn.classList.toggle('latched', homeCompare.latched);
+      els.homeHistoryList.classList.toggle('comparing', active);
+      for (const row of $$('.history-item', els.homeHistoryList)) {
+        const selected = homeCompare.selected.has(row.dataset.id);
+        row.classList.toggle('compare-selected', selected);
+        const plan = $('.history-plan', row);
+        if (active) plan.setAttribute('aria-pressed', selected);
+        else plan.removeAttribute('aria-pressed');
+      }
+    }
+
     function renderHistoryLists() {
       if (!els.historyList || !els.homeHistoryList) return;
+      for (const id of homeCompare.selected) {
+        if (!state.history.some(item => item.id === id)) homeCompare.selected.delete(id);
+      }
       const historyHtml = reorderable => state.history.length ? state.history.map(item => {
         const date = new Date(item.openedAt).toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-GB');
-        return `<div class="history-item" data-id="${esc(item.id)}"${reorderable?` draggable="true" title="${esc(t('reorderPlan'))}"`:''}><div><div class="history-name">${esc(item.name)}</div><div class="history-meta">${esc(t('historyMeta',{date,statements:item.statements||'?',nodes:item.nodeCount??'?'}))}</div></div><button class="history-delete" data-delete="${esc(item.id)}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">×</button></div>`;
+        const content = `<span class="history-name">${esc(item.name)}</span><span class="history-meta">${esc(t('historyMeta',{date,statements:item.statements||'?',nodes:item.nodeCount??'?'}))}</span>`;
+        const plan = reorderable ? `<button class="history-plan" type="button">${content}</button>` : `<div>${content}</div>`;
+        return `<div class="history-item" data-id="${esc(item.id)}"${reorderable?` draggable="true" title="${esc(t('reorderPlan'))}"`:''}>${plan}<button class="history-delete" data-delete="${esc(item.id)}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">×</button></div>`;
       }).join('') : `<div style="padding:22px;color:var(--muted);text-align:center">${esc(t('emptyHistory'))}</div>`;
       els.historyList.innerHTML = historyHtml(false);
       els.homeHistoryList.innerHTML = historyHtml(true);
+      renderHomeCompare();
       els.historyCount.textContent = state.history.length ? `(${state.history.length})` : '';
       if (picker.open) refreshSources();
     }
@@ -2088,6 +2124,27 @@
     }
 
     let suppressHistoryClick = false;
+    function selectSavedPlanForComparison(id) {
+      const selected = homeCompare.selected;
+      if (selected.has(id)) selected.delete(id);
+      else selected.add(id);
+      renderHomeCompare();
+      if (selected.size < 2) return;
+      try {
+        const inputs = Array.from(selected, planId => {
+          const {name, xml} = state.history.find(item => item.id === planId);
+          return {name, xml, plan:parseShowPlan(xml, name)};
+        });
+        openComparison(inputs);
+        selected.clear();
+        homeCompare.latched = false;
+      } catch (err) {
+        selected.delete(id);
+        toast(err.message || t('openFailed'), true);
+      }
+      renderHomeCompare();
+    }
+
     async function historyClick(e) {
       if(suppressHistoryClick)return;
       const del=e.target.closest('[data-delete]');
@@ -2095,12 +2152,19 @@
       const item=e.target.closest('.history-item');
       if(!item)return;
       const saved=state.history.find(x=>x.id===item.dataset.id);
-      if(saved){try{await loadXml(saved.xml,saved.name,false);openHistory(false);}catch(err){toast(err.message,true);}}
+      if (!saved) return;
+      if (e.currentTarget === els.homeHistoryList && (homeCompare.latched || homeCompare.ctrl || e.ctrlKey)) {
+        selectSavedPlanForComparison(saved.id);
+        return;
+      }
+      try { await loadXml(saved.xml,saved.name,false); openHistory(false); }
+      catch(err) { toast(err.message,true); }
     }
 
     async function clearHistory() {
       if(!state.history.length || !confirm(t('clearConfirm'))) return;
       await historyStore.clear();
+      homeCompare.latched = false;
       await refreshHistory();
       toast(t('historyCleared'));
     }
@@ -2128,6 +2192,22 @@
     els.historyBtn.onclick=()=>openHistory(true); els.closeHistory.onclick=els.overlay.onclick=()=>openHistory(false);
     els.historyList.addEventListener('click',historyClick);
     els.homeHistoryList.addEventListener('click',historyClick);
+    els.homeCompareBtn.onclick = () => {
+      homeCompare.latched = !homeCompare.latched;
+      renderHomeCompare();
+    };
+    function setHistoryCompareCtrl(active) {
+      if (homeCompare.ctrl === active) return;
+      homeCompare.ctrl = active;
+      renderHomeCompare();
+    }
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Control') setHistoryCompareCtrl(true);
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'Control') setHistoryCompareCtrl(e.ctrlKey);
+    });
+    window.addEventListener('blur', () => setHistoryCompareCtrl(false));
     let historyDrag = null;
     els.homeHistoryList.addEventListener('dragstart',e=>{const item=e.target.closest('.history-item[draggable="true"]');if(!item)return;historyDrag={id:item.dataset.id,targetId:null,after:false};item.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',item.dataset.id);});
     els.homeHistoryList.addEventListener('dragover',e=>{if(!historyDrag)return;e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='move';$$('.history-item',els.homeHistoryList).forEach(item=>item.classList.remove('drop-before','drop-after'));const target=e.target.closest('.history-item[data-id]');if(!target||target.dataset.id===historyDrag.id){historyDrag.targetId=null;return;}const rect=target.getBoundingClientRect();historyDrag.targetId=target.dataset.id;historyDrag.after=e.clientY>rect.top+rect.height/2;target.classList.add(historyDrag.after?'drop-after':'drop-before');});

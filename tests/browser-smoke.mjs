@@ -327,7 +327,7 @@ try {
   if (structure.detailsButton || !structure.flagSvg || structure.emojiLanguage) failures.push(`Toolbar or embedded language flags failed: ${JSON.stringify(structure)}`);
   if (structure.buildText!=='SQL Server build test' || !structure.buildTitle || structure.stats.length!==4 || structure.stats[0].text!=='Statement time: 5.85 min' || structure.stats[1].text!=='CPU: 1.56 min' || structure.stats[2].text!=='Compilation: 23 ms' || structure.stats[3].text!=='Peak used grant: 2.00 MB' || !structure.stats[3].title.includes('MaxUsedMemory')) failures.push(`Plan summary metrics failed: ${JSON.stringify(structure)}`);
   if (Math.abs(structure.renameWidth-22)>1 || Math.abs(structure.renameHeight-22)>1 || structure.renameRightError>1 || !structure.renameIcon || structure.renameTitle!=='Rename plan' || structure.renameAria!=='Rename plan') failures.push(`Plan rename control layout failed: ${JSON.stringify(structure)}`);
-  if (structure.version!=='v0.5.4' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
+  if (structure.version!=='v0.5.5' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
   if (structure.toggleFont < 20 || (structure.toggleOpacity !== '0' && !structure.hoverNone) || structure.barBackground === 'rgba(0, 0, 0, 0)' || structure.barMask === 'rgba(0, 0, 0, 0)' || structure.metricsBackground === 'rgba(0, 0, 0, 0)' || Number(structure.metricsZ) <= Number(structure.nameZ) || structure.metricsWidth <= structure.contentsWidth) failures.push(`Tree controls or opaque metric column failed: ${JSON.stringify(structure)}`);
   const subplanPacking = await evaluate(`(() => {
     const zones=Array.from(document.querySelectorAll('.subplan-zone')).map(zone=>({number:zone.dataset.subplanZone,left:zone.offsetLeft,right:zone.offsetLeft+zone.offsetWidth,top:zone.offsetTop,bottom:zone.offsetTop+zone.offsetHeight,center:zone.offsetLeft+zone.offsetWidth/2}));
@@ -970,6 +970,91 @@ try {
   assert.equal(comparedLoopsJoin.mutedEdges, 3);
   await openComparisonForXml([knownSubtreePlan, unknownSubtreePlan], 'subtree-time');
   assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.compare-rail .tree'), ${firstTreeTime.toString()})`), singleTreeTimes.slice(2));
+  const savedPair = ['comparison.sqlplan', 'partial.sqlplan'];
+  const savedPlanNames = () => evaluate("Array.from(document.querySelectorAll('#homeHistoryList .history-name'), name => name.textContent)");
+  const returnHomeWithSavedPair = async () => {
+    await evaluate("document.getElementById('menuBtn').click()");
+    await retry(async () => {
+      const names = await savedPlanNames();
+      assert.ok(savedPair.every(name => names.includes(name)));
+    });
+  };
+  await returnHomeWithSavedPair();
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.home-history-actions .btn'), btn => btn.textContent)"), ['Compare', 'Clear']);
+  const toggleSavedCompare = () => evaluate("document.getElementById('homeCompareBtn').click()");
+  const clickSaved = name => evaluate(`
+    Array.from(document.querySelectorAll('#homeHistoryList .history-plan')).find(button => button.querySelector('.history-name').textContent === ${JSON.stringify(name)}).click()
+  `);
+  const savedCompareState = () => evaluate(`(() => {
+    const button = document.getElementById('homeCompareBtn');
+    return {
+      pressed:button.getAttribute('aria-pressed') === 'true',
+      latched:button.classList.contains('latched'),
+      selected:Array.from(document.querySelectorAll('#homeHistoryList .compare-selected .history-name'), name => name.textContent)
+    };
+  })()`);
+  const assertSavedState = async (pressed, latched, selected = []) => assert.deepEqual(await savedCompareState(), {pressed,latched,selected});
+  const ctrl = down => send('Input.dispatchKeyEvent', {
+    type:down ? 'rawKeyDown' : 'keyUp', key:'Control', code:'ControlLeft', windowsVirtualKeyCode:17, modifiers:down ? 2 : 0
+  });
+  const comparedSavedNames = () => evaluate("Array.from(document.querySelectorAll('.compare-rail [data-role=planTitle]'), title => title.textContent)");
+
+  await assertSavedState(false, false);
+  await toggleSavedCompare();
+  await clickSaved(savedPair[0]);
+  await assertSavedState(true, true, savedPair.slice(0, 1));
+  await clickSaved(savedPair[0]);
+  await assertSavedState(true, true);
+  await clickSaved(savedPair[0]);
+  await toggleSavedCompare();
+  await assertSavedState(false, false, savedPair.slice(0, 1));
+  await clickSaved(savedPair[0]);
+  assert.ok(await evaluate("document.getElementById('viewer').classList.contains('visible') && document.getElementById('comparison').classList.contains('hidden')"));
+  await returnHomeWithSavedPair();
+  await assertSavedState(false, false, savedPair.slice(0, 1));
+  await toggleSavedCompare();
+  await ctrl(true);
+  await ctrl(false);
+  await assertSavedState(true, true, savedPair.slice(0, 1));
+  await clickSaved(savedPair[1]);
+  assert.deepEqual(await comparedSavedNames(), ['comparison', 'partial']);
+
+  await returnHomeWithSavedPair();
+  await assertSavedState(false, false);
+  await ctrl(true);
+  await assertSavedState(true, false);
+  await clickSaved(savedPair[0]);
+  await ctrl(false);
+  await assertSavedState(false, false, savedPair.slice(0, 1));
+  await ctrl(true);
+  await clickSaved(savedPair[1]);
+  await ctrl(false);
+  assert.deepEqual(await comparedSavedNames(), ['comparison', 'partial']);
+
+  await returnHomeWithSavedPair();
+  await send('Page.enable');
+  const clearSavedPlans = async accept => {
+    const opening = new Promise(resolve => {
+      function onDialog(event) {
+        const message = JSON.parse(event.data);
+        if (message.method !== 'Page.javascriptDialogOpening') return;
+        socket.removeEventListener('message', onDialog);
+        resolve(message.params);
+      }
+      socket.addEventListener('message', onDialog);
+    });
+    const click = evaluate("document.getElementById('homeClearHistoryBtn').click()");
+    const dialog = await Promise.race([opening, click.then(() => { throw new Error('Clear did not prompt for confirmation'); })]);
+    await send('Page.handleJavaScriptDialog', {accept});
+    await click;
+    assert.equal(dialog.type, 'confirm');
+    assert.match(dialog.message, /Delete every saved plan\?/);
+  };
+  const beforeClear = await savedPlanNames();
+  await clearSavedPlans(false);
+  assert.deepEqual(await savedPlanNames(), beforeClear);
+  await clearSavedPlans(true);
+  await retry(async () => assert.deepEqual(await savedPlanNames(), []));
   if (plans.length > 10 && (!timeAlerts || !rowAlerts || maxIndent <= 105)) failures.push(`PEV2 alerts or deep indentation missing: ${JSON.stringify({timeAlerts,rowAlerts,maxIndent})}`);
   socket.close();
   if (browserErrors.length) failures.push(...browserErrors.map(x => `Browser exception: ${x}`));

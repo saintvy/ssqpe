@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-01
+
+### Added
+
+- Compare two saved plans directly from the home history list. Use the Compare button beside Clear or hold Ctrl to select plans.
+
 ## [0.5.4] - 2026-12-01
 
 ### Changed
