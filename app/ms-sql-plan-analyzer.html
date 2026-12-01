@@ -875,7 +875,7 @@
     function shortAdaptiveJoinType(value) {
       switch (value.toLowerCase().replace(/\s+/g, '')) {
         case 'hashmatch':
-        case 'hashjoin': return 'HJoin';
+        case 'hashjoin': return 'HMatch';
         case 'nestedloops':
         case 'nestedloopsjoin': return 'NLoops';
         default: return value;
@@ -940,7 +940,7 @@
         if (node.children.length === 3 && node.adaptiveJoinTypes.length === 1) {
           // Showplan orders the inputs as shared build, hash probe, and loops inner.
           const [type] = node.adaptiveJoinTypes;
-          const unused = type === 'HJoin' ? node.children[2] : type === 'NLoops' ? node.children[1] : null;
+          const unused = type === 'HMatch' ? node.children[2] : type === 'NLoops' ? node.children[1] : null;
           if (unused && !branchExecuted(unused)) {
             for (const descendant of flatten([unused])) descendant.unusedAdaptiveBranch = true;
           }

@@ -50,7 +50,7 @@ No web server is required. The HTML file can be copied to an offline workstation
 | Keep details closed | Select **Keep details hidden** in the details drawer |
 | Reset graph position and zoom | Select **Reset view** |
 
-Under **Graph settings** on the home screen, **Show unchosen Adaptive Join branches** is enabled by default. Unchosen branches appear with muted cards and edges. Clear the checkbox to exclude them from the layout in both single-plan and comparison graphs. Adaptive Join cards show the runtime choice as **HJoin** or **NLoops** when available. Estimated plans show all branches.
+Under **Graph settings** on the home screen, **Show unchosen Adaptive Join branches** is enabled by default. Unchosen branches appear with muted cards and edges. Clear the checkbox to exclude them from the layout in both single-plan and comparison graphs. Adaptive Join cards show the runtime choice as **HMatch** or **NLoops** when available. Estimated plans show all branches.
 
 ## Comparing two plans
 

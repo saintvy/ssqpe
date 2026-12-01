@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The operator trees show known subtree durations in muted italics when operator time is unavailable, in both single-plan and comparison views.
+- Adaptive Join titles abbreviate Hash Match as `HMatch`.
 
 ## [0.5.3] - 2026-12-01
 

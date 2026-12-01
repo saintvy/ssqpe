@@ -587,7 +587,7 @@ try {
   const toggleAdaptiveBranches = () => evaluate("document.getElementById('menuBtn').click(); document.getElementById('showUnusedAdaptiveBranches').click()");
   assert.equal(await evaluate("document.getElementById('showUnusedAdaptiveBranches').checked"), true);
   const shownHashJoin = await openAdaptivePlan(hashJoinPlan);
-  assert.equal(shownHashJoin.title, 'Adaptive Join (HJoin)');
+  assert.equal(shownHashJoin.title, 'Adaptive Join (HMatch)');
   assert.equal(shownHashJoin.cards.length, 8);
   assert.deepEqual(shownHashJoin.mutedCards, ['5', '6', '7']);
   assert.equal(shownHashJoin.mutedEdges, 3);
@@ -609,7 +609,7 @@ try {
   assert.ok(parseInt(hiddenHashJoin.size[0]) < parseInt(shownHashJoin.size[0]));
   const estimatedAdaptiveJoin = await openAdaptivePlan(adaptiveJoinPlan([]));
   const mixedAdaptiveJoin = await openAdaptivePlan(adaptiveJoinPlan(['Hash Match', 'Nested Loops']));
-  for (const [result, title] of [[estimatedAdaptiveJoin, 'Adaptive Join'], [mixedAdaptiveJoin, 'Adaptive Join (HJoin / NLoops)']]) {
+  for (const [result, title] of [[estimatedAdaptiveJoin, 'Adaptive Join'], [mixedAdaptiveJoin, 'Adaptive Join (HMatch / NLoops)']]) {
     assert.equal(result.title, title);
     assert.equal(result.mutedEdges, 0);
     assert.deepEqual(result.mutedCards, []);
