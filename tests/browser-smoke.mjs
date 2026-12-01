@@ -140,6 +140,12 @@ function adaptiveGraphSnapshot(graph) {
     zones: graph.querySelectorAll('.subplan-zone').length
   };
 }
+
+function firstTreeTime(tree) {
+  const value = tree.querySelector('.tree-row .tree-value');
+  const {color, fontStyle} = getComputedStyle(value);
+  return {text:value.textContent, color, fontStyle};
+}
 const repeatedExecutionRows = `<?xml version="1.0"?>
 <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.0" Build="test"><BatchSequence><Batch><Statements>
 <StmtSimple StatementId="1" StatementType="SELECT" StatementText="synthetic rows per execution"><QueryPlan>
@@ -321,7 +327,7 @@ try {
   if (structure.detailsButton || !structure.flagSvg || structure.emojiLanguage) failures.push(`Toolbar or embedded language flags failed: ${JSON.stringify(structure)}`);
   if (structure.buildText!=='SQL Server build test' || !structure.buildTitle || structure.stats.length!==4 || structure.stats[0].text!=='Statement time: 5.85 min' || structure.stats[1].text!=='CPU: 1.56 min' || structure.stats[2].text!=='Compilation: 23 ms' || structure.stats[3].text!=='Peak used grant: 2.00 MB' || !structure.stats[3].title.includes('MaxUsedMemory')) failures.push(`Plan summary metrics failed: ${JSON.stringify(structure)}`);
   if (Math.abs(structure.renameWidth-22)>1 || Math.abs(structure.renameHeight-22)>1 || structure.renameRightError>1 || !structure.renameIcon || structure.renameTitle!=='Rename plan' || structure.renameAria!=='Rename plan') failures.push(`Plan rename control layout failed: ${JSON.stringify(structure)}`);
-  if (structure.version!=='v0.5.3' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
+  if (structure.version!=='v0.5.4' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
   if (structure.toggleFont < 20 || (structure.toggleOpacity !== '0' && !structure.hoverNone) || structure.barBackground === 'rgba(0, 0, 0, 0)' || structure.barMask === 'rgba(0, 0, 0, 0)' || structure.metricsBackground === 'rgba(0, 0, 0, 0)' || Number(structure.metricsZ) <= Number(structure.nameZ) || structure.metricsWidth <= structure.contentsWidth) failures.push(`Tree controls or opaque metric column failed: ${JSON.stringify(structure)}`);
   const subplanPacking = await evaluate(`(() => {
     const zones=Array.from(document.querySelectorAll('.subplan-zone')).map(zone=>({number:zone.dataset.subplanZone,left:zone.offsetLeft,right:zone.offsetLeft+zone.offsetWidth,top:zone.offsetTop,bottom:zone.offsetTop+zone.offsetHeight,center:zone.offsetLeft+zone.offsetWidth/2}));
@@ -537,11 +543,14 @@ try {
     ['≈ 0 ms',60,0,0],
     ['25.00 s',50,50,50]
   ]);
-  for (const [xml, own, total, thread, striped] of [
-    [parallelTimingPlan(false), '≈ 90', '100', '1', false],
-    [parallelTimingPlan(true), '90', '≈ 170', '2', false],
-    [parallelTimingPlan(false, 'Filter', [3,4]), '—', '100', '1', true],
-    [parallelTimingPlan(false, 'Parallelism'), '—', '—', undefined, true]
+  const knownSubtreePlan = parallelTimingPlan(false, 'Filter', [3,4]);
+  const unknownSubtreePlan = parallelTimingPlan(false, 'Parallelism');
+  const singleTreeTimes = [];
+  for (const [xml, own, total, thread, striped, treeTime, fontStyle] of [
+    [parallelTimingPlan(false), '≈ 90', '100', '1', false, '≈ 90 ms', 'normal'],
+    [parallelTimingPlan(true), '90', '≈ 170', '2', false, '90 ms', 'normal'],
+    [knownSubtreePlan, '—', '100', '1', true, '100 ms', 'italic'],
+    [unknownSubtreePlan, '—', '—', undefined, true, '—', 'normal']
   ]) {
     const fixtureName = `Timing test ${thread ?? 'exchange'} (${own})`;
     const displayed = await evaluate(`(() => {
@@ -553,14 +562,19 @@ try {
       document.querySelector('.node-card[data-node-id="0"]').click();
       const details = Object.fromEntries(Array.from(document.querySelectorAll('#drawerBody .detail-section:first-child .kv'),
         row => [row.firstElementChild.textContent, row.lastElementChild.textContent]));
-      return {details, striped:Boolean(document.querySelector('.tree-row .time-unattributed'))};
+      const time = (${firstTreeTime.toString()})(document.getElementById('tree'));
+      return {details, time, striped:Boolean(document.querySelector('.tree-row .time-unattributed'))};
     })()`);
     assert.equal(displayed.details['Operator time (ms)'], own);
     assert.equal(displayed.details['Subtree time (ms)'], total);
     assert.equal(displayed.details['Timing thread'], thread);
     assert.equal(displayed.striped, striped);
+    assert.equal(displayed.time.text, treeTime);
+    assert.equal(displayed.time.fontStyle, fontStyle);
+    singleTreeTimes.push(displayed.time);
     await retry(async () => assert.ok(await evaluate(`Array.from(document.querySelectorAll('#homeHistoryList .history-name')).some(el => el.textContent === ${JSON.stringify(fixtureName)})`)));
   }
+  assert.notEqual(singleTreeTimes[2].color, singleTreeTimes[0].color);
   const hashJoinPlan = adaptiveJoinPlan(['Hash Match']);
   const loopsJoinPlan = adaptiveJoinPlan(['Nested Loops']);
   const adaptiveSnapshot = adaptiveGraphSnapshot.toString();
@@ -927,24 +941,24 @@ try {
   await send('Emulation.clearDeviceMetricsOverride');
   await evaluate("document.querySelector('#menuBtn').click(); document.querySelector('#homeHistoryList .history-item').click()");
   await retry(async () => assert.equal(await evaluate("document.querySelector('#viewer').classList.contains('visible') && !document.querySelector('.compare-canvas .graph')"), true));
-  const compareAdaptiveJoins = async () => {
+  const openComparisonForXml = async (xmlPlans, fixtureName) => {
     await evaluate(`(() => {
       document.getElementById('menuBtn').click();
       document.getElementById('compareBtn').click();
-      const plans = ${JSON.stringify([hashJoinPlan, loopsJoinPlan])};
+      const plans = ${JSON.stringify(xmlPlans)};
       document.querySelectorAll('.plan-source input').forEach((input, side) => {
         const data = new DataTransfer();
-        data.items.add(new File([plans[side]], 'adaptive-' + side + '.sqlplan'));
+        data.items.add(new File([plans[side]], ${JSON.stringify(fixtureName)} + '-' + side + '.sqlplan'));
         input.files = data.files;
         input.dispatchEvent(new Event('change'));
       });
       document.getElementById('startCompare').click();
     })()`);
-    return retry(async () => {
-      const graphs = await evaluate(`Array.from(document.querySelectorAll('.compare-canvas .graph'), ${adaptiveSnapshot})`);
-      assert.equal(graphs.length, 2);
-      return graphs;
-    });
+    await retry(async () => assert.equal(await evaluate("document.querySelectorAll('.compare-canvas .graph').length"), 2));
+  };
+  const compareAdaptiveJoins = async () => {
+    await openComparisonForXml([hashJoinPlan, loopsJoinPlan], 'adaptive');
+    return evaluate(`Array.from(document.querySelectorAll('.compare-canvas .graph'), ${adaptiveSnapshot})`);
   };
   assert.deepEqual(await compareAdaptiveJoins(), [hiddenHashJoin, hiddenLoopsJoin]);
   await toggleAdaptiveBranches();
@@ -954,6 +968,8 @@ try {
   assert.equal(comparedLoopsJoin.cards.length, 8);
   assert.deepEqual(comparedLoopsJoin.mutedCards, ['2', '3', '4']);
   assert.equal(comparedLoopsJoin.mutedEdges, 3);
+  await openComparisonForXml([knownSubtreePlan, unknownSubtreePlan], 'subtree-time');
+  assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.compare-rail .tree'), ${firstTreeTime.toString()})`), singleTreeTimes.slice(2));
   if (plans.length > 10 && (!timeAlerts || !rowAlerts || maxIndent <= 105)) failures.push(`PEV2 alerts or deep indentation missing: ${JSON.stringify({timeAlerts,rowAlerts,maxIndent})}`);
   socket.close();
   if (browserErrors.length) failures.push(...browserErrors.map(x => `Browser exception: ${x}`));

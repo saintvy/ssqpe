@@ -73,7 +73,7 @@ The header follows the selected statement. Elapsed time and CPU come from `Query
 | Row summaries | Root output counts the rows emitted by the roots. Rows through operators counts each row at every operator it passes. Rows read covers operators reporting either a read estimate or an actual read counter. A missing input leaves the corresponding total unknown. |
 | Cost | Optimizer cost units. Operator cost is derived by subtracting immediate child subtree costs from the parent subtree cost. A missing cost or negative residual appears as a dash. |
 
-A striped bar indicates unavailable attribution. Exchanges, missing active-worker timers, ambiguous worker matches, and negative residuals can prevent a split. A bright segment alone can represent known own time with unknown subtree duration. Calculated times carry an ≈ prefix.
+A striped bar indicates unavailable attribution. Exchanges, missing active-worker timers, ambiguous worker matches, and negative residuals can prevent a split. In the operator tree, muted italics show the subtree duration when operator time is unavailable and the subtree duration is known. A bright segment alone can represent known own time with unknown subtree duration. Calculated times carry an ≈ prefix.
 
 The details drawer shows row counts and reported millisecond counters without display abbreviations. The thread section preserves individual XML attributes. A reported zero stays zero. A counter missing from an active thread makes the aggregate unknown. Threads with zero recorded executions can omit counters. If every thread omits a counter, SSQPE shows a dash.
 

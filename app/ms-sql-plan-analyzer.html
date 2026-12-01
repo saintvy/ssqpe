@@ -123,6 +123,7 @@
     .tree-bar .rows-estimate.severity-4 { background: #68252c; }
     .tree-bar .rows-actual.severity-4 { background: #ff5964; }
     .tree-value { flex: 0 0 72px; width: 72px; text-align: right; color: #c4cbd8; font-variant-numeric: tabular-nums; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tree-value.subtree-time { color: var(--muted); font-style: italic; }
     .row-decimal { opacity: .35; }
     .wait-tree { --wait-row-bg: var(--surface); margin-bottom: 7px; padding-bottom: 7px; border-bottom: 1px solid var(--border); }
     .wait-row { position: relative; width: 100%; height: 32px; display: flex; align-items: center; padding: 0 9px; background: var(--wait-row-bg); }
@@ -369,7 +370,7 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.3</small></div>
+      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.4</small></div>
       <div class="top-actions">
         <button class="btn hidden" id="menuBtn" data-i18n="backToMenu"></button>
         <button class="btn hidden" id="historyBtn"><span data-i18n="history"></span> <span id="historyCount"></span></button>
@@ -788,14 +789,17 @@
       return (node.timing.derived ? '≈ ' : '') + formatMs(node.timing.self);
     }
 
+    function subtreeTimeText(node) {
+      return (node.timing.totalDerived ? '≈ ' : '') + formatMs(node.timing.total);
+    }
+
     function timeScale(nodes) {
       return nodes.reduce((max, n) => Math.max(max, n.timing.total ?? n.timing.self ?? n.elapsed ?? 0), 1);
     }
 
     function timingTitle(node) {
-      const {total, totalDerived} = node.timing;
       return [t('ownTime') + ': ' + ownTimeText(node),
-        t('subtreeTime') + ': ' + (totalDerived ? '≈ ' : '') + formatMs(total),
+        t('subtreeTime') + ': ' + subtreeTimeText(node),
         t('actualTime') + ' (ms): ' + exactNumber(node.elapsed)].join(' · ');
     }
 
@@ -1581,11 +1585,14 @@
             </div>`;
           }
           if (state.metric === 'time') {
+            const subtreeOnly = n.timing.self === null && n.timing.total !== null;
+            const value = subtreeOnly ? subtreeTimeText(n) : ownTimeText(n);
+            const title = esc(timingTitle(n));
             return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
               ${treeToggle(n)}
               <div class="tree-name"><span class="tree-op">${!layer && n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
-              <div class="tree-metrics"><div class="tree-bar" title="${esc(timingTitle(n))}">${timingSegments(n,maximum)}</div>
-              <div class="tree-value" title="${esc(timingTitle(n))}">${esc(ownTimeText(n))}</div></div>
+              <div class="tree-metrics"><div class="tree-bar" title="${title}">${timingSegments(n,maximum)}</div>
+              <div class="tree-value${subtreeOnly?' subtree-time':''}" title="${title}">${esc(value)}</div></div>
             </div>`;
           }
           if (state.metric === 'memory') {
