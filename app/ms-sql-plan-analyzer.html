@@ -153,7 +153,7 @@
     .tree-bar .memory-info-value { opacity: .95; }
     .call-mark { color: var(--accent-2); margin-right: 4px; }
     .main { min-width: 0; min-height: 0; position: relative; overflow: hidden; background: radial-gradient(circle at 10% 0%, #192233 0, transparent 38%), var(--bg); }
-    .empty { height: 100%; display: grid; place-items: center; padding: 30px; }
+    .empty { height: 100%; display: grid; place-items: safe center; overflow: auto; padding: 30px; }
     .drop-card { width: min(670px, 92%); border: 1px dashed #52617a; border-radius: 15px; padding: 42px; text-align: center; background: rgba(24,29,39,.86); }
     .drop-card.drag { border-color: var(--accent); background: #1c2a3a; }
     .drop-icon { margin: 0 auto 16px; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 16px; background: #20344a; color: var(--accent); font-size: 28px; }
@@ -163,6 +163,10 @@
     .paste-box:focus { border-color: var(--accent); }
     .plan-name-field { width: 100%; color: var(--text); background: #0f141d; border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; margin: 0 0 12px; outline: none; }
     .plan-name-field:focus { border-color: var(--accent); }
+    .home-settings { margin: 16px 0 0; padding: 5px 12px 9px; border: 1px solid var(--border); border-radius: 8px; text-align: left; }
+    .home-settings legend { padding: 0 5px; color: var(--muted); font-size: 11px; }
+    .home-settings label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+    .home-settings input { margin: 0; accent-color: var(--accent); }
     .viewer { height: 100%; display: none; grid-template-rows: auto minmax(0, 1fr); }
     .viewer.visible { display: grid; }
     .viewer-toolbar { min-height: 45px; display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--border); background: rgba(20,25,35,.93); }
@@ -176,6 +180,7 @@
     .edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
     .edge { fill: none; stroke: #53627b; stroke-width: 1.5; }
     .edge.call { stroke: var(--accent-2); stroke-dasharray: 5 5; stroke-width: 1.8; }
+    .edge.adaptive-unused { opacity: .4; }
     .edge-arrow { fill: var(--accent-2); }
     .node-card { position: absolute; width: 220px; min-height: 106px; border: 1px solid #3a465b; border-radius: var(--radius); background: #1b212c; box-shadow: 0 4px 13px rgba(0,0,0,.24); cursor: pointer; overflow: visible; content-visibility: auto; contain-intrinsic-size: 220px 106px; transition: border-color .13s, box-shadow .13s; }
     .node-card:hover { content-visibility: visible; border-color: #63738d; }
@@ -185,6 +190,8 @@
     .node-card.call-node { border-color: #655db0; background: #201f35; }
     .node-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 9px 10px 5px; }
     .node-title { font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node-card.adaptive-join .node-title { white-space: normal; }
+    .node-card.adaptive-unused, .subplan-zone.adaptive-unused { filter: saturate(.35) brightness(.76); }
     .node-id { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; }
     .node-subtitle { padding: 0 10px 7px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
     .node-stats { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #30394a; }
@@ -357,7 +364,7 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.1</small></div>
+      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.2</small></div>
       <div class="top-actions">
         <button class="btn hidden" id="menuBtn" data-i18n="backToMenu"></button>
         <button class="btn hidden" id="historyBtn"><span data-i18n="history"></span> <span id="historyCount"></span></button>
@@ -406,6 +413,10 @@
             <button class="btn" id="compareBtn" data-i18n="comparePlans"></button>
             <textarea class="paste-box" id="pasteBox" spellcheck="false" data-i18n-placeholder="pastePlaceholder"></textarea>
             <button class="btn" id="parsePasteBtn" data-i18n="parseXml"></button>
+            <fieldset class="home-settings">
+              <legend data-i18n="graphSettings"></legend>
+              <label><input type="checkbox" id="showUnusedAdaptiveBranches"><span data-i18n="showUnusedAdaptiveBranches"></span></label>
+            </fieldset>
           </div>
         </section>
 
@@ -464,6 +475,8 @@
 
     const I18N = {
       ru: {
+        graphSettings: 'Настройки графа', showUnusedAdaptiveBranches: 'Показывать невыбранные ветки Adaptive Join',
+        unusedAdaptiveBranch: 'Ветка Adaptive Join не использовалась',
         comparePlans: 'Сравнить планы', planA: 'План 1', planB: 'План 2', fromHistory: 'Выбрать из истории', foreground: 'На переднем плане', lastClicked: 'По щелчку', toggleTree: 'Показать или скрыть дерево операторов', compareHint: 'Поле — оба плана · Узел — один план · Ctrl + узел — ветвь', compareResetHint: 'Восстановить масштаб и исходное положение обоих планов и ветвей',
         ownTime: 'Время узла', subtreeTime: 'Время поддерева', descendantTime: 'Потомки', unattributed: 'Без разбивки', timingThread: 'Поток для разбивки',
         allExecutions: 'За все выполнения', actualRowsRead: 'Фактически прочитано за все выполнения', estimatedTotalRows: 'Оценка строк за все выполнения', estimatedExecutions: 'Ожидаемое число выполнений', timingExplanation: 'Яркий цвет показывает время узла, тёмный — время потомков. Штриховка означает, что разбивка недоступна. Знак ≈ обозначает расчёт по таймерам потока. Для разбивки выбран поток с наибольшим временем поддерева. Обмены между потоками, пропуски и противоречия в таймерах могут помешать расчёту.',
@@ -489,6 +502,8 @@
         minute: 'мин', second: 'с', millisecond: 'мс', gigabyte: 'ГБ', megabyte: 'МБ', kilobyte: 'КБ', missing: '—'
       },
       en: {
+        graphSettings: 'Graph settings', showUnusedAdaptiveBranches: 'Show unchosen Adaptive Join branches',
+        unusedAdaptiveBranch: 'Adaptive Join branch did not run',
         comparePlans: 'Compare plans', planA: 'Plan 1', planB: 'Plan 2', fromHistory: 'Choose from history', foreground: 'Foreground', lastClicked: 'Last clicked', toggleTree: 'Show or hide operator tree', compareHint: 'Drag the background to pan both · Drag a node to move its plan · Ctrl + drag for a branch', compareResetHint: 'Restore zoom and the original positions of both plans and branches',
         ownTime: 'Operator time', subtreeTime: 'Subtree time', descendantTime: 'Descendants', unattributed: 'Unattributed', timingThread: 'Timing thread',
         allExecutions: 'All executions', actualRowsRead: 'Actual rows read for all executions', estimatedTotalRows: 'Estimated rows for all executions', estimatedExecutions: 'Estimated executions', timingExplanation: 'Bright shows operator time, dark shows descendants, stripes indicate unavailable attribution. ≈ marks a calculation from worker timers. The split uses the worker with the longest timed subtree. Exchanges, missing timers, and inconsistent timings can prevent attribution. Worker timings may overlap.',
@@ -533,6 +548,11 @@
     const els = Object.fromEntries([
       'fileInput','menuBtn','historyBtn','historyCount','languageSelect','languageFlag','chooseBtn','planNameInput','pasteBox','parsePasteBtn','dropCard','emptyState','viewer','homeSidebar','homeHistoryList','homeClearHistoryBtn','planSidebar','planTitle','planTitleInput','renamePlanBtn','planMeta','planStats','statementTabs','metricSwitch','metricNotice','expandAllBtn','tree','main','canvasWrap','graphStage','graph','queryBtn','rawPlanBtn','fitBtn','zoomLabel','detailsDrawer','detailsHandle','hideDetailsCheck','drawerTitle','drawerSubtitle','drawerBody','closeDetails','historyPanel','historyList','clearHistoryBtn','closeHistory','overlay','queryModal','queryText','textModalTitle','copyTextBtn','closeQuery','toast','resizer'
     ].map(id => [id, document.getElementById(id)]));
+    const showUnusedAdaptiveBranches = $('#showUnusedAdaptiveBranches');
+    const adaptiveBranchesSetting = 'sql-plan-show-unused-adaptive-branches';
+    showUnusedAdaptiveBranches.checked = localStorage.getItem(adaptiveBranchesSetting) !== 'false';
+    showUnusedAdaptiveBranches.onchange = () => localStorage.setItem(adaptiveBranchesSetting, String(showUnusedAdaptiveBranches.checked));
+    const graphChildren = node => showUnusedAdaptiveBranches.checked ? node.children : node.children.filter(child => !child.unusedAdaptiveBranch);
 
     const newPlanState = () => ({
       plan: null,
@@ -841,6 +861,20 @@
       return result;
     }
 
+    function shortAdaptiveJoinType(value) {
+      switch (value.toLowerCase().replace(/\s+/g, '')) {
+        case 'hashmatch':
+        case 'hashjoin': return 'HJoin';
+        case 'nestedloops':
+        case 'nestedloopsjoin': return 'NLoops';
+        default: return value;
+      }
+    }
+
+    function branchExecuted(node) {
+      return node.runtime?.threadRows.some(row => optionalNumber(row.ActualExecutions) > 0) || node.children.some(branchExecuted);
+    }
+
     function parseNode(relop, path, parent = null, exclusiveProfile = false) {
       const runtime = runtimeAggregate(relop);
       const outputs = directWithin(relop, 'OutputList').flatMap(out => children(out, 'ColumnReference')).map(formatColumn).filter(Boolean);
@@ -882,13 +916,25 @@
         children: [],
         el: relop,
         depth: parent ? parent.depth + 1 : 0,
-        subtreeSize: 1,
-        fingerprint: '',
         duplicateGroup: null,
-        hiddenAsSubplan: false
+        unusedAdaptiveBranch: false,
+        adaptiveJoinTypes: []
       };
       node.children = directWithin(relop, 'RelOp').map((child, i) => parseNode(child, `${path}.${i}`, node, exclusiveProfile));
-      node.subtreeSize = 1 + node.children.reduce((s, c) => s + c.subtreeSize, 0);
+      if (physical === 'Adaptive Join' && runtime) {
+        const reportedTypes = runtime.threadRows
+          .filter(row => optionalNumber(row.ActualExecutions) !== 0 && row.ActualJoinType?.trim())
+          .map(row => shortAdaptiveJoinType(row.ActualJoinType.trim()));
+        node.adaptiveJoinTypes = [...new Set(reportedTypes)];
+        if (node.children.length === 3 && node.adaptiveJoinTypes.length === 1) {
+          // Showplan orders the inputs as shared build, hash probe, and loops inner.
+          const [type] = node.adaptiveJoinTypes;
+          const unused = type === 'HJoin' ? node.children[2] : type === 'NLoops' ? node.children[1] : null;
+          if (unused && !branchExecuted(unused)) {
+            for (const descendant of flatten([unused])) descendant.unusedAdaptiveBranch = true;
+          }
+        }
+      }
       const childCost = node.children.length ? completeSum(node.children.map(child => child.estimatedCost)) : 0;
       node.selfCost = node.estimatedCost !== null && childCost !== null && node.estimatedCost >= childCost ? node.estimatedCost - childCost : null;
       node.estimatedExecutions = completeSum([1, node.estimateRebinds, node.estimateRewinds]);
@@ -906,20 +952,23 @@
     function fingerprintNode(node) {
       const objectIdentity = [node.object.Database,node.object.Schema,node.object.Table,node.object.Index].filter(Boolean).join('.').toLowerCase();
       const expressions = node.expressions.map(x => x.replace(/Expr\d+/gi, 'Expr#').replace(/\s+/g, ' ').toLowerCase()).sort().join('|');
-      const childPrints = node.children.map(fingerprintNode).join(',');
-      node.fingerprint = `${node.physical}|${node.logical}|${objectIdentity}|${expressions}|[${childPrints}]`;
+      const inputs = graphChildren(node);
+      const childPrints = inputs.map(fingerprintNode).join(',');
+      node.subtreeSize = 1 + inputs.reduce((size, child) => size + child.subtreeSize, 0);
+      node.fingerprint = `${node.physical}|${node.logical}|${objectIdentity}|${expressions}|${node.unusedAdaptiveBranch}|[${childPrints}]`;
       return node.fingerprint;
     }
 
-    function flatten(roots) {
+    function flatten(roots, childSelector = node => node.children) {
       const result = [];
-      const walk = n => { result.push(n); n.children.forEach(walk); };
+      const walk = n => { result.push(n); childSelector(n).forEach(walk); };
       roots.forEach(walk);
       return result;
     }
 
     function detectReusableSubplans(statement) {
-      const nodes = flatten(statement.roots);
+      for (const node of flatten(statement.roots)) node.duplicateGroup = null;
+      const nodes = flatten(statement.roots, graphChildren);
       statement.roots.forEach(fingerprintNode);
       const candidates = new Map();
       nodes.filter(n => n.subtreeSize >= 3).forEach(n => {
@@ -965,7 +1014,6 @@
         missingIndexes: extractMissingIndexes(queryPlan),
         subplans: []
       };
-      detectReusableSubplans(statement);
       return statement;
     }
 
@@ -1226,7 +1274,7 @@
       const cardW = 220, cardH = 106, cardMaxW = 278, cardMaxH = 158;
       const levelStep = 190, siblingGap = 36, forestGap = 72, padX = 50, padY = 36;
       const halfCard = cardMaxW / 2;
-      const visibleChildren = node => !inlineSubplans && node.duplicateGroup ? [] : node.children;
+      const visibleChildren = node => !inlineSubplans && node.duplicateGroup ? [] : graphChildren(node);
 
       // Reingold-Tilford-style contour packing: siblings move only enough for
       // their occupied horizontal contours to clear at every shared depth.
@@ -1294,7 +1342,7 @@
       const zoneGap = 30, zonePadX = 50, zoneHeader = 52, zoneBottomPad = 28, maxAnchorShift = 220;
       const zoneSpecs = (inlineSubplans ? [] : statement.subplans).map(sp => {
         const instance = sp.calls.find(call => selectedId === call.id || selectedId?.startsWith(call.id + '.')) || sp.root;
-        const layout = tidySubtree(instance,node=>node.children);
+        const layout = tidySubtree(instance, graphChildren);
         const minX = Math.min(...layout.entries.map(entry => entry.x-halfCard));
         const maxX = Math.max(...layout.entries.map(entry => entry.x+halfCard));
         const maxDepth = Math.max(...layout.entries.map(entry => entry.depth));
@@ -1302,7 +1350,8 @@
         const height = zoneHeader+maxDepth*levelStep+cardMaxH+zoneBottomPad;
         const callCenters = sp.calls.map(call => call._layout ? call._layout.x+cardW/2 : null).filter(value => value !== null);
         const preferredCenter = callCenters.length ? (Math.min(...callCenters)+Math.max(...callCenters))/2 : (mainBounds.right+padX)/2;
-        return {sp,layout,nodes:flatten([instance]),width,height,preferredCenter,desiredX:Math.max(24,preferredCenter-width/2)};
+        const nodes = layout.entries.map(entry => entry.node);
+        return {sp,layout,nodes,width,height,preferredCenter,desiredX:Math.max(24,preferredCenter-width/2)};
       }).sort((a,b) => a.desiredX-b.desiredX);
       const rows = [];
       const freePosition = (row, spec) => {
@@ -1377,6 +1426,10 @@
       function renderAll() {
         renderHeader();
         const statement = currentStatement();
+        if (!layer && statement.showUnusedAdaptiveBranches !== showUnusedAdaptiveBranches.checked) {
+          detectReusableSubplans(statement);
+          statement.showUnusedAdaptiveBranches = showUnusedAdaptiveBranches.checked;
+        }
         const queryText = statement.batchText || statement.text;
         const meaningfulQuery = Boolean(queryText && !/^Statement\d+$/i.test(queryText.trim()));
         els.queryBtn.disabled = !meaningfulQuery;
@@ -1572,10 +1625,14 @@
         ].join('');
         const call = !layer && !sub && n.duplicateGroup;
         const subplanName = n.duplicateGroup ? t('reusableSubplan',{number:n.duplicateGroup.number}) : '';
+        const adaptive = n.physical === 'Adaptive Join';
+        const joinTypes = n.adaptiveJoinTypes.join(' / ');
+        const title = call && !adaptive ? subplanName : n.physical + (joinTypes ? ` (${joinTypes})` : '');
+        const description = call ? `${adaptive ? subplanName : n.physical}${subtitle ? ' · ' + subtitle : ''}` : subtitle || n.logical || '—';
         const visualX = pos.x - (n.id===state.selectedId ? 29 : 0);
-        return `<article class="node-card ${n.id===state.selectedId?'selected expanded':''} ${n.warnings.length?'warning':''} ${call?'call-node':''}" data-id="${esc(n.id)}" data-node-id="${esc(n.nodeId)}" data-subplan="${sub}" style="left:${visualX}px;top:${pos.y}px" title="${esc(t('clickNode'))}">
-          <div class="node-top"><div class="node-title">${call?'↗ ':''}${esc(call ? subplanName : n.physical)}</div><div class="node-id">${performanceBadges(n,executionTime)}<span>#${esc(n.nodeId)}</span></div></div>
-          <div class="node-subtitle">${esc(call ? n.physical + (subtitle?' · '+subtitle:'') : subtitle || n.logical || '—')}</div><div class="node-flags">${flags}</div>
+        return `<article class="node-card ${n.id===state.selectedId?'selected expanded':''} ${n.warnings.length?'warning':''} ${call?'call-node':''} ${adaptive?'adaptive-join':''} ${n.unusedAdaptiveBranch?'adaptive-unused':''}" data-id="${esc(n.id)}" data-node-id="${esc(n.nodeId)}" data-subplan="${sub}" style="left:${visualX}px;top:${pos.y}px" title="${esc(t(n.unusedAdaptiveBranch ? 'unusedAdaptiveBranch' : 'clickNode'))}">
+          <div class="node-top"><div class="node-title">${call?'↗ ':''}${esc(title)}</div><div class="node-id">${performanceBadges(n,executionTime)}<span>#${esc(n.nodeId)}</span></div></div>
+          <div class="node-subtitle">${esc(description)}</div><div class="node-flags">${flags}</div>
           <div class="node-stats"><div class="stat"><div class="stat-label">${esc(t('rowsEstimateActual'))}</div><div class="stat-value" title="${esc(exactNumber(n.totalEstimatedRows))} / ${esc(exactNumber(actualRows))}">${formatRowsHtml(n.totalEstimatedRows)} / ${formatRowsHtml(actualRows)}</div></div><div class="stat"><div class="stat-label">${esc(t('timeCost'))}</div><div class="stat-value" title="${esc(timingTitle(n))}">${esc(ownTimeText(n))} / ${formatNumber(n.selfCost)}</div><div class="card-time-track" title="${esc(timingTitle(n))}">${timingSegments(n,maximum)}</div></div></div>
           <div class="node-expanded"><div class="expanded-grid"><div class="expanded-item"><b>${esc(t('actualCpuTime'))}</b><span>${formatMs(n.runtime?.ActualCPUms)}</span></div><div class="expanded-item"><b>${esc(t('logicalReads'))}</b><span>${n.runtime?formatNumber(n.runtime.ActualLogicalReads):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('executions'))}</b><span>${n.runtime?formatNumber(n.runtime.ActualExecutions):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('outputColumns'))}</b><span>${formatNumber(n.outputs.length)}</span></div></div></div>
         </article>`;
@@ -1604,6 +1661,7 @@
       }
 
       let layoutStatement = null;
+      let layoutShowsUnusedBranches = null;
       function renderGraph() {
         const s = currentStatement();
         if (!s || !s.roots.length) {
@@ -1613,23 +1671,26 @@
           els.graph.style.width='100%'; els.graph.style.height='100%'; updateGraphViewport(); return;
         }
         // Inline comparison branches keep the same layout when a card is selected.
-        if (!layer || s !== layoutStatement || !state.layout) state.layout = layoutGraph(s, state.selectedId, Boolean(layer));
+        if (!layer || s !== layoutStatement || !state.layout || layoutShowsUnusedBranches !== showUnusedAdaptiveBranches.checked) {
+          state.layout = layoutGraph(s, state.selectedId, Boolean(layer));
+        }
         layoutStatement = s;
+        layoutShowsUnusedBranches = showUnusedAdaptiveBranches.checked;
         const layout = state.layout;
         const executionTime = optionalNumber(s.queryTimeStats.ElapsedTime);
-        const maximum = timeScale(flatten(s.roots));
+        const maximum = timeScale(flatten(s.roots, graphChildren));
         const edges=[];
         layout.mainNodes.forEach(n => {
-          if(n.parent) edges.push(`<path class="edge" data-child="${esc(n.id)}" d="${edgePath(n.parent._layout,n._layout,layout.cardW,layout.cardH)}"/>`);
+          if(n.parent) edges.push(`<path class="edge${n.unusedAdaptiveBranch?' adaptive-unused':''}" data-child="${esc(n.id)}" d="${edgePath(n.parent._layout,n._layout,layout.cardW,layout.cardH)}"/>`);
         });
         layout.subplans.forEach(zone => {
-          zone.nodes.forEach(n => { if(n.parent && zone.nodes.includes(n.parent)) edges.push(`<path class="edge" d="${edgePath(n.parent._subLayout,n._subLayout,layout.cardW,layout.cardH)}"/>`); });
+          zone.nodes.slice(1).forEach(n => edges.push(`<path class="edge${n.unusedAdaptiveBranch?' adaptive-unused':''}" d="${edgePath(n.parent._subLayout,n._subLayout,layout.cardW,layout.cardH)}"/>`));
           zone.sp.calls.forEach(call => {
             const a=call._layout,b=zone.nodes[0]._subLayout;
-            if(a) edges.push(`<path class="edge call" d="${edgePath(a,b,layout.cardW,layout.cardH)}"/>`);
+            if(a) edges.push(`<path class="edge call${call.unusedAdaptiveBranch?' adaptive-unused':''}" d="${edgePath(a,b,layout.cardW,layout.cardH)}"/>`);
           });
         });
-        const zones=layout.subplans.map(z=>`<div class="subplan-zone" data-subplan-zone="${z.sp.number}" style="left:${z.x}px;top:${z.y}px;width:${z.width}px;height:${z.height}px"><div class="subplan-label">↗ ${esc(t('reusableSubplan',{number:z.sp.number}))} · ${z.sp.calls.length} ${esc(t('calls'))} · #${esc(z.nodes[0].nodeId)}</div></div>`).join('');
+        const zones=layout.subplans.map(z=>`<div class="subplan-zone${z.nodes[0].unusedAdaptiveBranch?' adaptive-unused':''}" data-subplan-zone="${z.sp.number}" style="left:${z.x}px;top:${z.y}px;width:${z.width}px;height:${z.height}px"><div class="subplan-label">↗ ${esc(t('reusableSubplan',{number:z.sp.number}))} · ${z.sp.calls.length} ${esc(t('calls'))} · #${esc(z.nodes[0].nodeId)}</div></div>`).join('');
         const mainCards=layout.mainNodes.map(n=>nodeCard(n,n._layout,false,executionTime,maximum)).join('');
         const subCards=layout.subplans.flatMap(z=>z.nodes.map(n=>nodeCard(n,n._subLayout,true,executionTime,maximum))).join('');
         els.graph.style.width=layout.width+'px'; els.graph.style.height=layout.height+'px';
@@ -2333,7 +2394,7 @@
         if (e.button !== 0 || drag) return;
         const card = e.target.closest('.node-card');
         const layer = card ? layerAt(card) : null;
-        const branch = layer && e.ctrlKey ? flatten([layer.nodes.get(card.dataset.id)]) : null;
+        const branch = layer && e.ctrlKey ? flatten([layer.nodes.get(card.dataset.id)], graphChildren) : null;
         drag = {layer, branch, id:e.pointerId, x:e.clientX, y:e.clientY, nextX:e.clientX, nextY:e.clientY};
         dragged = false;
       });

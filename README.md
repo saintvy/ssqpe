@@ -50,6 +50,8 @@ No web server is required. The HTML file can be copied to an offline workstation
 | Keep details closed | Select **Keep details hidden** in the details drawer |
 | Reset graph position and zoom | Select **Reset view** |
 
+Under **Graph settings** on the home screen, **Show unchosen Adaptive Join branches** is enabled by default. Unchosen branches appear with muted cards and edges. Clear the checkbox to exclude them from the layout in both single-plan and comparison graphs. Adaptive Join cards show the runtime choice as **HJoin** or **NLoops** when available. Estimated plans show all branches.
+
 ## Comparing two plans
 
 Select **Compare plans** on the home screen. Choose a saved plan or a local file for each side. Each operator list has its own statement selector, metrics, and details drawer. Use the **Plan 1** and **Plan 2** toolbar buttons to hide or show the lists.
@@ -85,7 +87,7 @@ For counter definitions and timing examples, see the [Microsoft Showplan operato
 
 Plan parsing happens entirely in the browser. SSQPE makes no network requests and does not upload query text, object names, predicates, or runtime statistics.
 
-Opened plans and the selected interface language are stored in the browser's IndexedDB/local storage for the local HTML origin. Use **Clear** on the history screen to remove saved plans.
+Opened plans, the selected interface language, and the graph setting are stored in the browser's IndexedDB/local storage for the local HTML origin. Use **Clear** on the history screen to remove saved plans.
 
 SQL and raw-plan viewers preserve long lines and provide horizontal and vertical scrolling instead of wrapping their content.
 

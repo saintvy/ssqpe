@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-01
+
+### Added
+
+- The home screen setting shows unchosen Adaptive Join branches with muted cards and edges or removes them from the layout. It applies to single-plan and comparison graphs.
+- Adaptive Join graph titles show the runtime choice as `HJoin` or `NLoops`.
+
 ### Fixed
 
 - Dragging the comparison background or scrolling pans both graphs together. The camera range follows both graphs as plans and branches are moved.

@@ -104,10 +104,42 @@ const mixedModeTiming = `<?xml version="1.0"?>
 </Merge></RelOp></Sort></RelOp>
 <RelOp NodeId="5" PhysicalOp="Clustered Index Scan" LogicalOp="Clustered Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.2" EstimatedExecutionMode="Row"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="5000" ActualCPUms="0" ActualExecutionMode="Row"/></RunTimeInformation><IndexScan/></RelOp>
 </Merge></RelOp></QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
-const adaptiveJoinRuntime = `<?xml version="1.0"?>
+function adaptiveJoinPlan(types, omit = '') {
+  const runtime = types.map((type, thread) => `<RunTimeCountersPerThread Thread="${thread}" ActualRows="1" ActualExecutions="1" ActualElapsedms="10" ActualCPUms="8" ActualExecutionMode="Row" ActualJoinType="${type}"/>`).join('');
+  const branch = (id, type) => type === omit ? '' : `
+    <RelOp NodeId="${id}" PhysicalOp="Filter">
+      ${types.length ? `<RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="0" ActualExecutions="${Number(types.includes(type))}"/></RunTimeInformation>` : ''}
+      <Filter><RelOp NodeId="${id + 1}" PhysicalOp="Sort"><Sort>
+        <RelOp NodeId="${id + 2}" PhysicalOp="Index Seek"><IndexScan/></RelOp>
+      </Sort></RelOp></Filter>
+    </RelOp>`;
+  return `<?xml version="1.0"?>
 <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.6" Build="test"><BatchSequence><Batch><Statements>
-<StmtSimple StatementId="1" StatementType="SELECT" StatementText="synthetic adaptive join"><QueryPlan><RelOp NodeId="0" PhysicalOp="Adaptive Join" LogicalOp="Inner Join" IsAdaptive="true" EstimatedJoinType="Nested Loops" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="1"><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="1" ActualExecutions="1" ActualElapsedms="10" ActualCPUms="8" ActualExecutionMode="Row" ActualJoinType="Hash Match"/></RunTimeInformation><AdaptiveJoin><RelOp NodeId="1" PhysicalOp="Index Scan" LogicalOp="Index Scan" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="0.2"><IndexScan/></RelOp></AdaptiveJoin></RelOp></QueryPlan></StmtSimple>
-</Statements></Batch></BatchSequence></ShowPlanXML>`;
+<StmtSimple StatementId="1" StatementType="SELECT" StatementText="synthetic adaptive join"><QueryPlan>
+  <RelOp NodeId="0" PhysicalOp="Adaptive Join" LogicalOp="Inner Join" IsAdaptive="true" EstimatedJoinType="Nested Loops" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" EstimatedTotalSubtreeCost="1">
+    ${runtime ? `<RunTimeInformation>${runtime}</RunTimeInformation>` : ''}
+    <AdaptiveJoin>
+      <RelOp NodeId="1" PhysicalOp="Index Scan"><IndexScan/></RelOp>
+      ${branch(2, 'Hash Match')}
+      ${branch(5, 'Nested Loops')}
+    </AdaptiveJoin>
+  </RelOp>
+</QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>`;
+}
+
+function adaptiveGraphSnapshot(graph) {
+  const cards = Array.from(graph.querySelectorAll('.node-card'));
+  const edges = Array.from(graph.querySelectorAll('.edge'));
+  return {
+    title: graph.querySelector('[data-node-id="0"] .node-title')?.textContent,
+    size: [graph.style.width, graph.style.height],
+    cards: cards.map(card => [card.dataset.nodeId, card.style.left, card.style.top]),
+    mutedCards: cards.filter(card => getComputedStyle(card).filter !== 'none').map(card => card.dataset.nodeId),
+    edges: edges.map(edge => edge.getAttribute('d')),
+    mutedEdges: edges.filter(edge => Number(getComputedStyle(edge).opacity) < 1).length,
+    zones: graph.querySelectorAll('.subplan-zone').length
+  };
+}
 const repeatedExecutionRows = `<?xml version="1.0"?>
 <ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.0" Build="test"><BatchSequence><Batch><Statements>
 <StmtSimple StatementId="1" StatementType="SELECT" StatementText="synthetic rows per execution"><QueryPlan>
@@ -289,7 +321,7 @@ try {
   if (structure.detailsButton || !structure.flagSvg || structure.emojiLanguage) failures.push(`Toolbar or embedded language flags failed: ${JSON.stringify(structure)}`);
   if (structure.buildText!=='SQL Server build test' || !structure.buildTitle || structure.stats.length!==4 || structure.stats[0].text!=='Statement time: 5.85 min' || structure.stats[1].text!=='CPU: 1.56 min' || structure.stats[2].text!=='Compilation: 23 ms' || structure.stats[3].text!=='Peak used grant: 2.00 MB' || !structure.stats[3].title.includes('MaxUsedMemory')) failures.push(`Plan summary metrics failed: ${JSON.stringify(structure)}`);
   if (Math.abs(structure.renameWidth-22)>1 || Math.abs(structure.renameHeight-22)>1 || structure.renameRightError>1 || !structure.renameIcon || structure.renameTitle!=='Rename plan' || structure.renameAria!=='Rename plan') failures.push(`Plan rename control layout failed: ${JSON.stringify(structure)}`);
-  if (structure.version!=='v0.5.1' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
+  if (structure.version!=='v0.5.2' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
   if (structure.toggleFont < 20 || (structure.toggleOpacity !== '0' && !structure.hoverNone) || structure.barBackground === 'rgba(0, 0, 0, 0)' || structure.barMask === 'rgba(0, 0, 0, 0)' || structure.metricsBackground === 'rgba(0, 0, 0, 0)' || Number(structure.metricsZ) <= Number(structure.nameZ) || structure.metricsWidth <= structure.contentsWidth) failures.push(`Tree controls or opaque metric column failed: ${JSON.stringify(structure)}`);
   const subplanPacking = await evaluate(`(() => {
     const zones=Array.from(document.querySelectorAll('.subplan-zone')).map(zone=>({number:zone.dataset.subplanZone,left:zone.offsetLeft,right:zone.offsetLeft+zone.offsetWidth,top:zone.offsetTop,bottom:zone.offsetTop+zone.offsetHeight,center:zone.offsetLeft+zone.offsetWidth/2}));
@@ -529,10 +561,23 @@ try {
     assert.equal(displayed.striped, striped);
     await retry(async () => assert.ok(await evaluate(`Array.from(document.querySelectorAll('#homeHistoryList .history-name')).some(el => el.textContent === ${JSON.stringify(fixtureName)})`)));
   }
-  await evaluate(`document.getElementById('menuBtn').click();document.getElementById('pasteBox').value=${JSON.stringify(adaptiveJoinRuntime)};document.getElementById('parsePasteBtn').click()`);
-  await retry(async () => {
-    if (!await evaluate("document.getElementById('viewer').classList.contains('visible') && document.querySelectorAll('.node-card').length===2")) throw new Error('Adaptive Join runtime plan did not render');
-  });
+  const hashJoinPlan = adaptiveJoinPlan(['Hash Match']);
+  const loopsJoinPlan = adaptiveJoinPlan(['Nested Loops']);
+  const adaptiveSnapshot = adaptiveGraphSnapshot.toString();
+  const openAdaptivePlan = xml => evaluate(`(() => {
+    document.getElementById('menuBtn').click();
+    document.getElementById('pasteBox').value = ${JSON.stringify(xml)};
+    document.getElementById('parsePasteBtn').click();
+    return (${adaptiveSnapshot})(document.getElementById('graph'));
+  })()`);
+  const toggleAdaptiveBranches = () => evaluate("document.getElementById('menuBtn').click(); document.getElementById('showUnusedAdaptiveBranches').click()");
+  assert.equal(await evaluate("document.getElementById('showUnusedAdaptiveBranches').checked"), true);
+  const shownHashJoin = await openAdaptivePlan(hashJoinPlan);
+  assert.equal(shownHashJoin.title, 'Adaptive Join (HJoin)');
+  assert.equal(shownHashJoin.cards.length, 8);
+  assert.deepEqual(shownHashJoin.mutedCards, ['5', '6', '7']);
+  assert.equal(shownHashJoin.mutedEdges, 3);
+  assert.equal(shownHashJoin.zones, 0);
   const adaptiveJoinDetails = await evaluate(`(() => {
     document.querySelector('.node-card[data-subplan="false"][data-node-id="0"]').click();
     const sections=Array.from(document.querySelectorAll('#drawerBody .detail-section')),table=section=>Object.fromEntries(Array.from(section.querySelectorAll('.kv')).map(item=>[item.querySelector('.k').textContent,item.lastElementChild.textContent]));
@@ -540,6 +585,22 @@ try {
     return {actual:primary['Actual join type'],estimated:attributes.EstimatedJoinType,primaryCopy:sections[0].querySelector('.detail-copy-button')?.dataset.copyDetail};
   })()`);
   if (adaptiveJoinDetails.actual!=='Hash Match' || adaptiveJoinDetails.estimated!=='Nested Loops' || adaptiveJoinDetails.actual===adaptiveJoinDetails.estimated || adaptiveJoinDetails.primaryCopy===undefined) failures.push(`Adaptive Join actual type details failed: ${JSON.stringify(adaptiveJoinDetails)}`);
+  await toggleAdaptiveBranches();
+  const hiddenHashJoin = await openAdaptivePlan(hashJoinPlan);
+  const hiddenLoopsJoin = await openAdaptivePlan(loopsJoinPlan);
+  assert.deepEqual(hiddenHashJoin, await openAdaptivePlan(adaptiveJoinPlan(['Hash Match'], 'Nested Loops')));
+  assert.deepEqual(hiddenLoopsJoin, await openAdaptivePlan(adaptiveJoinPlan(['Nested Loops'], 'Hash Match')));
+  assert.deepEqual(hiddenHashJoin.cards.map(([id]) => id), ['0', '1', '2', '3', '4']);
+  assert.deepEqual(hiddenLoopsJoin.cards.map(([id]) => id), ['0', '1', '5', '6', '7']);
+  assert.ok(parseInt(hiddenHashJoin.size[0]) < parseInt(shownHashJoin.size[0]));
+  const estimatedAdaptiveJoin = await openAdaptivePlan(adaptiveJoinPlan([]));
+  const mixedAdaptiveJoin = await openAdaptivePlan(adaptiveJoinPlan(['Hash Match', 'Nested Loops']));
+  for (const [result, title] of [[estimatedAdaptiveJoin, 'Adaptive Join'], [mixedAdaptiveJoin, 'Adaptive Join (HJoin / NLoops)']]) {
+    assert.equal(result.title, title);
+    assert.equal(result.mutedEdges, 0);
+    assert.deepEqual(result.mutedCards, []);
+    assert.ok(['2', '5'].every(branch => result.cards.some(([id]) => id === branch)));
+  }
   await evaluate(`document.getElementById('menuBtn').click();document.getElementById('pasteBox').value=${JSON.stringify(repeatedExecutionRows)};document.getElementById('parsePasteBtn').click()`);
   await retry(async () => {
     if (!await evaluate("document.getElementById('viewer').classList.contains('visible') && document.querySelectorAll('.node-card').length===3")) throw new Error('Rows-per-execution plan did not render');
@@ -666,6 +727,7 @@ try {
   await evaluate('location.reload();true');
   const persistedHistoryOrder = await retry(async()=>{const value=await evaluate(`Array.from(document.querySelectorAll('#homeHistoryList .history-item')).map(item=>item.dataset.id)`);if(value.length!==expectedHistoryOrder.length)throw new Error('History has not reloaded');return value;},120);
   if (JSON.stringify(persistedHistoryOrder)!==JSON.stringify(expectedHistoryOrder)) failures.push(`History order was not persisted: ${JSON.stringify({expectedHistoryOrder,persistedHistoryOrder})}`);
+  assert.equal(await evaluate("document.getElementById('showUnusedAdaptiveBranches').checked"), false);
   await send('Emulation.setDeviceMetricsOverride', {width:1440, height:900, deviceScaleFactor:1, mobile:false});
   const secondPlan = partialPlan.replace('<IndexScan/></RelOp>', '<IndexScan><RelOp NodeId="3" PhysicalOp="Filter"><Filter/></RelOp></IndexScan></RelOp>');
   await evaluate(`(() => {
@@ -799,6 +861,33 @@ try {
   await send('Emulation.clearDeviceMetricsOverride');
   await evaluate("document.querySelector('#menuBtn').click(); document.querySelector('#homeHistoryList .history-item').click()");
   await retry(async () => assert.equal(await evaluate("document.querySelector('#viewer').classList.contains('visible') && !document.querySelector('.compare-canvas .graph')"), true));
+  const compareAdaptiveJoins = async () => {
+    await evaluate(`(() => {
+      document.getElementById('menuBtn').click();
+      document.getElementById('compareBtn').click();
+      const plans = ${JSON.stringify([hashJoinPlan, loopsJoinPlan])};
+      document.querySelectorAll('.plan-source input').forEach((input, side) => {
+        const data = new DataTransfer();
+        data.items.add(new File([plans[side]], 'adaptive-' + side + '.sqlplan'));
+        input.files = data.files;
+        input.dispatchEvent(new Event('change'));
+      });
+      document.getElementById('startCompare').click();
+    })()`);
+    return retry(async () => {
+      const graphs = await evaluate(`Array.from(document.querySelectorAll('.compare-canvas .graph'), ${adaptiveSnapshot})`);
+      assert.equal(graphs.length, 2);
+      return graphs;
+    });
+  };
+  assert.deepEqual(await compareAdaptiveJoins(), [hiddenHashJoin, hiddenLoopsJoin]);
+  await toggleAdaptiveBranches();
+  const [comparedHashJoin, comparedLoopsJoin] = await compareAdaptiveJoins();
+  assert.deepEqual(comparedHashJoin, shownHashJoin);
+  assert.equal(comparedLoopsJoin.title, 'Adaptive Join (NLoops)');
+  assert.equal(comparedLoopsJoin.cards.length, 8);
+  assert.deepEqual(comparedLoopsJoin.mutedCards, ['2', '3', '4']);
+  assert.equal(comparedLoopsJoin.mutedEdges, 3);
   if (plans.length > 10 && (!timeAlerts || !rowAlerts || maxIndent <= 105)) failures.push(`PEV2 alerts or deep indentation missing: ${JSON.stringify({timeAlerts,rowAlerts,maxIndent})}`);
   socket.close();
   if (browserErrors.length) failures.push(...browserErrors.map(x => `Browser exception: ${x}`));
