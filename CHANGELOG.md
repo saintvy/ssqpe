@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-01
+
+### Added
+
+- Compare two saved or local plans in one workspace with a shared zoom, independent operator trees and details panels, and a switch for the foreground plan.
+- Drag each plan independently or hold Ctrl to move an operator and its descendants. Reset view restores the original alignment and clears branch offsets.
+
 ## [0.4.3] - 2026-11-30
 
 ### Added

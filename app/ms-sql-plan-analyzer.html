@@ -272,6 +272,78 @@
     .toast.error { border-color: #8d3d48; color: #ffb9c0; }
     .zoom-label { min-width: 45px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
     .hidden { display: none !important; }
+    .compare-picker { width: min(510px, 94vw); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    .compare-picker::backdrop { background: rgb(4 7 11 / 72%); }
+    .picker-body { display: grid; gap: 16px; padding: 18px; }
+    .plan-source { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 8px; }
+    .plan-source label { grid-column: 1 / -1; font-weight: 650; color: var(--plan-color); }
+    .plan-source select { min-width: 0; background: var(--bg); color: var(--text); padding: 7px; border: 1px solid var(--border); border-radius: 6px; }
+    .picker-error { color: #ffb6bc; overflow-wrap: anywhere; }
+    .picker-error:empty { display: none; }
+    [data-side="0"] { --plan-color: #85bde6; }
+    [data-side="1"] { --plan-color: #eeb481; }
+    .comparison { --rail-width: min(25vw, 355px); display: grid; grid-template: auto minmax(0,1fr) / auto minmax(0,1fr) auto; min-height: 0; }
+    .compare-toolbar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: #141923; border-bottom: 1px solid var(--border); }
+    .layer-switch { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: var(--muted); }
+    .layer-switch select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px; }
+    .rail-toggle { color: var(--plan-color); }
+    .rail-toggle.is-front { border-color: var(--plan-color); }
+    .compare-hint { color: var(--muted); font-size: 12px; }
+    .rail-toggle[aria-expanded="false"] { background: transparent; }
+    .compare-rail { width: var(--rail-width); border-inline: 1px solid var(--border); grid-row: 2; }
+    .compare-rail[data-side="0"] { grid-column: 1; }
+    .compare-rail[data-side="1"] { grid-column: 3; }
+    .compare-rail .plan-head { border-top: 2px solid var(--plan-color); }
+    .compare-rail .tree-metrics { flex-basis: 126px; width: 126px; }
+    .compare-rail .tree-bar { flex: 1; }
+    .compare-rail .tree-value { flex-basis: 59px; }
+    .compare-links { display: flex; gap: 12px; margin-top: 5px; }
+    .compare-links button { border: 0; padding: 1px 0; background: transparent; cursor: pointer; color: var(--plan-color); }
+    .compare-links button:disabled { color: var(--muted); opacity: .6; }
+    .compare-field { grid-column: 2; grid-row: 2; }
+    .compare-canvas { position: absolute; inset: 0; overflow: clip; touch-action: none; }
+    .compare-canvas .graph { pointer-events: none; }
+    .compare-canvas .node-card { pointer-events: auto; }
+    .compare-canvas.panning .node-card { cursor: grabbing; }
+    .compare-canvas .graph[data-side="1"] .node-card { background: #34271f; border-color: #795840; }
+    .compare-canvas .graph[data-side="1"] .node-card.selected { border-color: #edac72; box-shadow: 0 0 0 2px rgb(237 172 114 / 22%); }
+    .compare-canvas .graph[data-side="1"] .node-card.warning { border-top-color: var(--warning); }
+    .compare-canvas .graph[data-side="1"] .edge { stroke: #a37956; }
+    .compare-canvas .graph[data-side="1"] .node-id, .compare-canvas .graph[data-side="1"] .node-subtitle { color: #c4b5a8; }
+    .compare-field .details-drawer { top: 0; width: min(370px, 80%); border-inline: 1px solid var(--plan-color); visibility: hidden; transition: transform .18s ease, visibility 0s .18s; }
+    .compare-field .details-drawer.open { visibility: visible; transition-delay: 0s; }
+    .compare-field:has(.details-drawer.open ~ .details-drawer.open) .details-drawer { width: min(370px, 35%); }
+    .compare-field .details-drawer[data-side="0"] { left: 0; right: auto; transform: translateX(-102%); }
+    .compare-field .details-drawer.open[data-side="0"] { transform: none; }
+    .compare-field .details-handle[data-side="0"] { left: 0; right: auto; }
+    .compare-field .drawer-head { flex-wrap: wrap; gap: 5px; }
+    .compare-field .drawer-head-text { flex-basis: 100%; }
+    .compare-field .icon-btn { margin-left: auto; }
+    .compare-field .kv { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+    @media (max-width: 960px) { .compare-hint { display: none; } }
+    @media (max-width: 650px) {
+      .workspace:has(.empty:not(.hidden)) { grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0,1fr); }
+      .workspace:has(.empty:not(.hidden)) .main { grid-row: 1; }
+      .workspace:has(.empty:not(.hidden)) .resizer { display: none; }
+      .empty { padding: 10px; overflow: auto; }
+      .drop-card { width: 100%; padding: 14px; }
+      .drop-icon { display: none; }
+      .compare-field:has(.details-drawer.open ~ .details-drawer.open) .details-drawer { width: 45%; }
+      .comparison .compare-rail { position: relative; z-index: 35; width: min(270px, 72vw); }
+      .comparison { grid-template-columns: minmax(0,1fr); }
+      .comparison .compare-field, .comparison .compare-rail { grid-column: 1; }
+      .comparison .compare-rail[data-side="1"] { justify-self: end; }
+      .compare-toolbar { gap: 4px; padding: 5px; }
+      .layer-switch > span { display: none; }
+    }
+    @media (max-width: 500px) {
+      .topbar { gap: 5px; padding-inline: 6px; }
+      .top-actions { gap: 4px; }
+      .app-version { display: none; }
+      .language-control { min-width: 48px; width: 48px; }
+      .language-select { padding-left: 29px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .compare-field .details-drawer { transition: none; } }
     @media (max-width: 850px) {
       :root { --left-width: 310px; }
       .brand-title { display: none; }
@@ -285,7 +357,7 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.4.3</small></div>
+      <div class="brand"><span class="logo">SSQPE</span><span class="brand-title">SQL Server Query Plan Explorer</span><small class="app-version">v0.5.1</small></div>
       <div class="top-actions">
         <button class="btn hidden" id="menuBtn" data-i18n="backToMenu"></button>
         <button class="btn hidden" id="historyBtn"><span data-i18n="history"></span> <span id="historyCount"></span></button>
@@ -331,6 +403,7 @@
             <p data-i18n-html="dropDescription"></p>
             <input class="plan-name-field" id="planNameInput" data-i18n-placeholder="planNamePlaceholder">
             <button class="btn primary" id="chooseBtn" data-i18n="chooseFile"></button>
+            <button class="btn" id="compareBtn" data-i18n="comparePlans"></button>
             <textarea class="paste-box" id="pasteBox" spellcheck="false" data-i18n-placeholder="pastePlaceholder"></textarea>
             <button class="btn" id="parsePasteBtn" data-i18n="parseXml"></button>
           </div>
@@ -353,8 +426,30 @@
         </section>
       </main>
     </div>
+    <section class="comparison hidden" id="comparison">
+      <div class="compare-toolbar">
+        <button class="btn rail-toggle" data-side="0" data-i18n="planA" data-i18n-title="toggleTree"></button>
+        <span class="compare-hint" data-i18n="compareHint"></span>
+        <label class="layer-switch"><span data-i18n="foreground"></span><select id="foreground" data-i18n-aria="foreground">
+          <option value="0" data-i18n="planA"></option><option value="1" data-i18n="planB"></option><option value="auto" selected data-i18n="lastClicked"></option>
+        </select></label>
+        <span class="zoom-label" id="compareZoom">100%</span>
+        <button class="btn" id="compareReset" data-i18n="resetView" data-i18n-title="compareResetHint"></button>
+        <button class="btn rail-toggle" data-side="1" data-i18n="planB" data-i18n-title="toggleTree"></button>
+      </div>
+      <div class="compare-field main"><div class="canvas-wrap compare-canvas"></div></div>
+    </section>
   </div>
 
+  <dialog class="compare-picker" id="comparePicker" aria-labelledby="compareTitle">
+    <div class="modal-head"><h2 id="compareTitle" data-i18n="comparePlans"></h2><button class="icon-btn" id="cancelCompare" data-i18n-aria="close">×</button></div>
+    <div class="picker-body">
+      <div class="plan-source" data-side="0"><label for="sourceA" data-i18n="planA"></label><select id="sourceA"></select><button class="btn" data-i18n="chooseFile"></button><input hidden type="file" accept=".sqlplan,.sqplan,.xml"></div>
+      <div class="plan-source" data-side="1"><label for="sourceB" data-i18n="planB"></label><select id="sourceB"></select><button class="btn" data-i18n="chooseFile"></button><input hidden type="file" accept=".sqlplan,.sqplan,.xml"></div>
+      <div class="picker-error" role="alert"></div>
+      <button class="btn primary" id="startCompare" disabled data-i18n="comparePlans"></button>
+    </div>
+  </dialog>
   <div class="overlay" id="overlay"></div>
   <aside class="history-panel" id="historyPanel">
     <div class="history-head"><h2 data-i18n="savedPlans"></h2><button class="btn danger" id="clearHistoryBtn" data-i18n="clear"></button><button class="icon-btn" id="closeHistory" data-i18n-aria="close">×</button></div>
@@ -369,6 +464,7 @@
 
     const I18N = {
       ru: {
+        comparePlans: 'Сравнить планы', planA: 'План 1', planB: 'План 2', fromHistory: 'Выбрать из истории', foreground: 'На переднем плане', lastClicked: 'По щелчку', toggleTree: 'Показать или скрыть дерево операторов', compareHint: 'Тяните план за узел · Ctrl + перетаскивание — ветвь', compareResetHint: 'Восстановить масштаб и исходное положение обоих планов и ветвей',
         ownTime: 'Время узла', subtreeTime: 'Время поддерева', descendantTime: 'Потомки', unattributed: 'Без разбивки', timingThread: 'Поток для разбивки',
         allExecutions: 'За все выполнения', actualRowsRead: 'Фактически прочитано за все выполнения', estimatedTotalRows: 'Оценка строк за все выполнения', estimatedExecutions: 'Ожидаемое число выполнений', timingExplanation: 'Яркий цвет показывает время узла, тёмный — время потомков. Штриховка означает, что разбивка недоступна. Знак ≈ обозначает расчёт по таймерам потока. Для разбивки выбран поток с наибольшим временем поддерева. Обмены между потоками, пропуски и противоречия в таймерах могут помешать расчёту.',
         languageName: 'Русский', backToMenu: 'Возврат в меню', history: 'История', language: 'Язык интерфейса', savedPlans: 'Сохранённые планы', clear: 'Очистить',
@@ -393,6 +489,7 @@
         minute: 'мин', second: 'с', millisecond: 'мс', gigabyte: 'ГБ', megabyte: 'МБ', kilobyte: 'КБ', missing: '—'
       },
       en: {
+        comparePlans: 'Compare plans', planA: 'Plan 1', planB: 'Plan 2', fromHistory: 'Choose from history', foreground: 'Foreground', lastClicked: 'Last clicked', toggleTree: 'Show or hide operator tree', compareHint: 'Drag a node to move its plan · Ctrl + drag to move a branch', compareResetHint: 'Restore zoom and the original positions of both plans and branches',
         ownTime: 'Operator time', subtreeTime: 'Subtree time', descendantTime: 'Descendants', unattributed: 'Unattributed', timingThread: 'Timing thread',
         allExecutions: 'All executions', actualRowsRead: 'Actual rows read for all executions', estimatedTotalRows: 'Estimated rows for all executions', estimatedExecutions: 'Estimated executions', timingExplanation: 'Bright shows operator time, dark shows descendants, stripes indicate unavailable attribution. ≈ marks a calculation from worker timers. The split uses the worker with the longest timed subtree. Exchanges, missing timers, and inconsistent timings can prevent attribution. Worker timings may overlap.',
         languageName: 'English', backToMenu: 'Back to menu', history: 'History', language: 'Interface language', savedPlans: 'Saved plans', clear: 'Clear',
@@ -437,14 +534,13 @@
       'fileInput','menuBtn','historyBtn','historyCount','languageSelect','languageFlag','chooseBtn','planNameInput','pasteBox','parsePasteBtn','dropCard','emptyState','viewer','homeSidebar','homeHistoryList','homeClearHistoryBtn','planSidebar','planTitle','planTitleInput','renamePlanBtn','planMeta','planStats','statementTabs','metricSwitch','metricNotice','expandAllBtn','tree','main','canvasWrap','graphStage','graph','queryBtn','rawPlanBtn','fitBtn','zoomLabel','detailsDrawer','detailsHandle','hideDetailsCheck','drawerTitle','drawerSubtitle','drawerBody','closeDetails','historyPanel','historyList','clearHistoryBtn','closeHistory','overlay','queryModal','queryText','textModalTitle','copyTextBtn','closeQuery','toast','resizer'
     ].map(id => [id, document.getElementById(id)]));
 
-    const state = {
+    const newPlanState = () => ({
       plan: null,
       statementIndex: 0,
       selectedId: null,
       metric: 'time',
       currentFile: '',
       currentXml: '',
-      history: [],
       layout: null,
       screen: 'home',
       zoom: 1,
@@ -453,7 +549,10 @@
       dragMoved: false,
       detailCopies: new Map(),
       renamingPlan: false
-    };
+    });
+    const state = newPlanState();
+    state.history = [];
+    let comparison = null;
 
     function applyI18n() {
       document.documentElement.lang = locale;
@@ -465,7 +564,8 @@
       els.languageSelect.innerHTML = Object.keys(I18N).map(code => `<option value="${code}">${esc(I18N[code].languageName)}</option>`).join('');
       els.languageSelect.value = locale;
       els.languageFlag.innerHTML = LANGUAGE_FLAGS[locale] || '';
-      if (state.plan) renderAll();
+      if (comparison) comparison.render();
+      else if (state.plan) singleView.renderAll();
       renderHistoryLists();
     }
 
@@ -1000,8 +1100,21 @@
       return String(h >>> 0);
     }
 
+    async function savePlan(xml, fileName, parsed) {
+      const id = await hashText(xml);
+      let savedPlans = await historyStore.list();
+      if (savedPlans.some(item => optionalNumber(item.sortOrder) === null)) {
+        savedPlans = savedPlans.map((item,index) => ({...item,sortOrder:index}));
+        await historyStore.saveOrder(savedPlans);
+      }
+      const previous = savedPlans.find(item => item.id === id);
+      const firstOrder = Math.min(0,...savedPlans.map(item => optionalNumber(item.sortOrder) ?? 0));
+      await historyStore.save({ id, name: fileName, xml, openedAt: Date.now(), nodeCount: parsed.nodeCount, statements: parsed.statements.length, actual: parsed.actual, sortOrder:previous?.sortOrder ?? firstOrder-1 });
+    }
+
     async function loadXml(xml, fileName, save = true) {
       const parsed = parseShowPlan(xml, fileName);
+      closeComparison();
       state.plan = parsed;
       state.currentFile = fileName;
       state.currentXml = xml;
@@ -1018,119 +1131,17 @@
       els.historyBtn.classList.remove('hidden');
       els.detailsHandle.classList.toggle('visible', state.detailsLocked);
       els.detailsDrawer.classList.remove('open');
-      updateZoom();
-      renderAll();
+      singleView.updateZoom();
+      singleView.renderAll();
       const initialRootId = parsed.statements[0].roots[0]?.id;
-      if (initialRootId) requestAnimationFrame(() => centerGraphNode(initialRootId, 'auto'));
+      if (initialRootId) requestAnimationFrame(() => singleView.centerGraphNode(initialRootId, 'auto'));
       if (save) {
         try {
-          const id = await hashText(xml);
-          let savedPlans = await historyStore.list();
-          if (savedPlans.some(item => optionalNumber(item.sortOrder) === null)) {
-            savedPlans = savedPlans.map((item,index) => ({...item,sortOrder:index}));
-            await historyStore.saveOrder(savedPlans);
-          }
-          const previous = savedPlans.find(item => item.id === id);
-          const firstOrder = Math.min(0,...savedPlans.map(item => optionalNumber(item.sortOrder) ?? 0));
-          await historyStore.save({ id, name: fileName, xml, openedAt: Date.now(), nodeCount: parsed.nodeCount, statements: parsed.statements.length, actual: parsed.actual, sortOrder:previous?.sortOrder ?? firstOrder-1 });
+          await savePlan(xml, fileName, parsed);
           await refreshHistory();
         } catch (err) { toast(t('planSaveFailed'), true); }
       }
       toast(t('planOpened', { nodes: parsed.nodeCount }));
-    }
-
-    function currentStatement() { return state.plan?.statements[state.statementIndex] || null; }
-    function currentNodes() { const s = currentStatement(); return s ? flatten(s.roots) : []; }
-    function selectedNode() { return currentNodes().find(n => n.id === state.selectedId) || null; }
-
-    function renderAll() {
-      renderHeader();
-      const statement = currentStatement();
-      const queryText = statement.batchText || statement.text;
-      const meaningfulQuery = Boolean(queryText && !/^Statement\d+$/i.test(queryText.trim()));
-      els.queryBtn.disabled = !meaningfulQuery;
-      els.queryBtn.textContent = meaningfulQuery ? t('showQuery') : t('queryUnavailable');
-      els.queryBtn.title = meaningfulQuery ? shortText(queryText,240) : t('queryUnavailable');
-      renderTabs();
-      renderTree();
-      renderGraph();
-      const node = selectedNode();
-      if (node) renderDetails(node);
-    }
-
-    function renderHeader() {
-      const p = state.plan;
-      const s = currentStatement();
-      els.planTitle.textContent = p.name;
-      els.planTitle.title = p.name;
-      els.planMeta.innerHTML = `${esc(s.actual ? t('actualPlan') : t('estimatedPlan'))} · ${p.statements.length} ${esc(t('statementsShort'))} · ${p.nodeCount} ${esc(t('nodesShort'))}${p.build ? ` · <span title="${esc(t('buildHint'))}">${esc(t('sqlServerBuild'))} ${esc(p.build)}</span>` : ''}`;
-      const stats = [
-        [t('totalExecutionTime'), s.queryTimeStats.ElapsedTime, formatMs, 'QueryTimeStats.ElapsedTime (ms)'],
-        ['CPU', s.queryTimeStats.CpuTime, formatMs, 'QueryTimeStats.CpuTime (ms)'],
-        [t('planningTime'), s.queryPlan.CompileTime, formatMs, 'QueryPlan.CompileTime (ms)'],
-        [t('peakQueryMemory'), s.actual ? s.memoryGrant.MaxUsedMemory : null, formatBytes, 'MemoryGrantInfo.MaxUsedMemory (KB)']
-      ].filter(([,value]) => optionalNumber(value) !== null);
-      els.planStats.innerHTML = stats.map(([label,value,format,source]) => `<span class="plan-stat" title="${esc(source)} = ${esc(value)}"><b>${esc(label)}:</b> ${esc(format(value))}</span>`).join('');
-    }
-
-    function beginPlanRename() {
-      if (!state.plan || state.renamingPlan) return;
-      state.renamingPlan = true;
-      els.planTitleInput.value = state.plan.name;
-      els.planTitle.classList.add('hidden');
-      els.renamePlanBtn.classList.add('hidden');
-      els.planTitleInput.classList.remove('hidden');
-      els.planTitleInput.focus();
-      els.planTitleInput.select();
-    }
-
-    async function finishPlanRename(save) {
-      if (!state.renamingPlan) return;
-      const nextName = els.planTitleInput.value.trim();
-      state.renamingPlan = false;
-      els.planTitleInput.classList.add('hidden');
-      els.planTitle.classList.remove('hidden');
-      els.renamePlanBtn.classList.remove('hidden');
-      if (!save || !nextName || !state.plan || nextName === state.plan.name) return;
-      state.plan.name = nextName;
-      state.currentFile = nextName;
-      renderHeader();
-      try {
-        const id = await hashText(state.currentXml);
-        const saved = (await historyStore.list()).find(item => item.id === id);
-        if (saved) await historyStore.save({...saved,name:nextName});
-        await refreshHistory();
-        toast(t('planRenamed'));
-      } catch {
-        toast(t('planRenameFailed'),true);
-      }
-    }
-
-    function renderTabs() {
-      const statements = state.plan.statements;
-      els.statementTabs.classList.toggle('hidden', statements.length <= 1);
-      els.statementTabs.innerHTML = statements.map((s,i) => `<button class="statement-tab ${i===state.statementIndex?'active':''}" data-index="${i}" title="${esc(shortText(s.text,180))}">${esc(t('queryNumber',{number:i+1}))} · ${esc(s.type || t('query'))}</button>`).join('');
-    }
-
-    function metricValues(node) {
-      return { subtree: node.estimatedCost, self: node.selfCost };
-    }
-
-    function visibleTreeNodes(roots) {
-      const result = [];
-      const visit = node => {
-        result.push(node);
-        if (!state.collapsedIds.has(node.id)) node.children.forEach(visit);
-      };
-      roots.forEach(visit);
-      return result;
-    }
-
-    function treeToggle(n) {
-      if (!n.children.length) return '';
-      const collapsed = state.collapsedIds.has(n.id);
-      const label = t(collapsed ? 'expandSubtree' : 'collapseSubtree');
-      return `<button class="tree-toggle" data-toggle="${esc(n.id)}" aria-expanded="${!collapsed}" title="${esc(label)}" aria-label="${esc(label)}">${collapsed?'▸':'▾'}</button>`;
     }
 
     function rowsBarSegments(estimated, actual, maximum, severity) {
@@ -1211,109 +1222,11 @@
       </section>`;
     }
 
-    let treePointer = null;
-    let hoveredTreeRow = null;
-
-    function highlightTreeBranch(target = treePointer && document.elementFromPoint(treePointer.x, treePointer.y)) {
-      const candidate = target?.closest('.tree-row');
-      const row = els.tree.contains(candidate) ? candidate : null;
-      if (row === hoveredTreeRow) return;
-      hoveredTreeRow = row;
-      const id = row?.dataset.id;
-      for (const item of els.tree.querySelectorAll('.tree-row')) {
-        item.classList.toggle('dimmed', Boolean(id && item !== row && !item.dataset.id.startsWith(id + '.')));
-      }
-    }
-
-    function renderTree() {
-      const s = currentStatement();
-      $$('#metricSwitch button', els.metricSwitch).forEach(b => b.classList.toggle('active', b.dataset.metric === state.metric));
-      els.expandAllBtn.disabled = state.collapsedIds.size === 0;
-      const timeStats = state.metric === 'time' ? renderTimeStats(s) : '';
-      const rowStats = state.metric === 'rows' ? renderRowStats(s) : '';
-      const memoryGrantInfo = state.metric === 'memory' ? renderMemoryGrantInfo(s) : '';
-      if (!s || !s.roots.length) {
-        els.tree.innerHTML = `<div class="tree-content">${timeStats}${rowStats}${memoryGrantInfo}<div style="padding:20px;color:var(--muted)">${esc(t('noStatementGraph'))}</div></div>`;
-        els.metricNotice.textContent = '';
-        highlightTreeBranch(null);
-        return;
-      }
-      const allNodes = flatten(s.roots);
-      const nodes = visibleTreeNodes(s.roots);
-      const timeMissing = state.metric === 'time' && !allNodes.some(n => n.elapsed !== null);
-      if (state.metric === 'time') els.metricNotice.innerHTML = timeMissing ? esc(t('timeUnavailable')) :
-        `<span class="rows-legend"><span><i class="metric-dot" style="background:var(--time)"></i>${esc(t('ownTime'))}</span><span><i class="metric-dot" style="background:#246653"></i>${esc(t('descendantTime'))}</span><span><i class="metric-dot time-unattributed"></i>${esc(t('unattributed'))}</span></span>`;
-      else if (state.metric === 'rows') els.metricNotice.innerHTML = `<span class="rows-legend"><span><i class="metric-dot" style="background:#4fd0a4"></i>${esc(t('closeShort'))}</span><span><i class="metric-dot" style="background:#fddb61"></i>${esc(t('rowSeverity2'))}</span><span><i class="metric-dot" style="background:#ee8800"></i>${esc(t('rowSeverity3'))}</span><span><i class="metric-dot" style="background:#ff5964"></i>${esc(t('rowSeverity4'))}</span></span>`;
-      else if (state.metric === 'memory') els.metricNotice.innerHTML = `<span class="rows-legend"><span><i class="metric-dot" style="background:#554779"></i>${esc(t('grantedMemory'))}</span><span><i class="metric-dot" style="background:var(--memory)"></i>${esc(t('usedMemory'))}</span><span>${esc(t('tempDbReadsWrites'))}</span></span>`;
-      else els.metricNotice.textContent = '';
-      const maximum = state.metric === 'rows'
-        ? Math.max(...allNodes.flatMap(n => [n.totalEstimatedRows, n.runtime?.ActualRows ?? 0]), 0.0000001)
-        : state.metric === 'time'
-          ? timeScale(allNodes)
-          : state.metric === 'memory'
-            ? 1
-        : Math.max(...s.roots.map(r => metricValues(r).subtree || 0), ...allNodes.map(n => metricValues(n).subtree || 0), 0.0000001);
-      const rows = nodes.map(n => {
-        if (state.metric === 'rows') {
-          const estimated = n.totalEstimatedRows;
-          const actual = n.runtime?.ActualRows ?? null;
-          const estimate = estimateInfo(n);
-          const severity = estimate?.severity ?? 'unknown';
-          const accuracyText = estimate ? t(actual > estimated ? 'underestimated' : actual < estimated ? 'overestimated' : 'closeEstimate') : '';
-          return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
-            ${treeToggle(n)}
-            <div class="tree-name"><span class="tree-op">${n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
-            <div class="tree-metrics"><div class="tree-bar" title="${esc(t('rowsEstimateActual'))}: ${esc(exactNumber(estimated))} / ${esc(exactNumber(actual))}. ${esc(accuracyText)}">${rowsBarSegments(estimated,actual,maximum,severity)}</div>
-            <div class="tree-value" title="${esc(exactNumber(estimated))} / ${esc(exactNumber(actual))}">${formatRowsHtml(estimated)} / ${formatRowsHtml(actual)}</div></div>
-          </div>`;
-        }
-        if (state.metric === 'time') {
-          return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
-            ${treeToggle(n)}
-            <div class="tree-name"><span class="tree-op">${n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
-            <div class="tree-metrics"><div class="tree-bar" title="${esc(timingTitle(n))}">${timingSegments(n,maximum)}</div>
-            <div class="tree-value" title="${esc(timingTitle(n))}">${esc(ownTimeText(n))}</div></div>
-          </div>`;
-        }
-        if (state.metric === 'memory') {
-          const memory=n.spillMemory,hasGranted=memory?.grantedMemoryKb!==null&&memory?.grantedMemoryKb!==undefined,hasUsed=memory?.usedMemoryKb!==null&&memory?.usedMemoryKb!==undefined;
-          const granted=hasGranted?memory.grantedMemoryKb:null,used=hasUsed?memory.usedMemoryKb:null;
-          const memoryScale = Math.max(granted || 0, used || 0, 0.0000001);
-          const grantedWidth = 100 * (granted || 0) / memoryScale, usedWidth = 100 * (used || 0) / memoryScale;
-          const reads=memory?.readsFromTempDb,writes=memory?.writesToTempDb;
-          const value=memory?`${reads===null?t('missing'):formatNumber(reads)} / ${writes===null?t('missing'):formatNumber(writes)}`:`${t('missing')} / ${t('missing')}`;
-          const title=memory?`${t('grantedMemory')}: ${hasGranted?formatBytes(granted):t('missing')}; ${t('usedMemory')}: ${hasUsed?formatBytes(used):t('missing')}`:t('memoryUnavailable');
-          return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
-            ${treeToggle(n)}
-            <div class="tree-name"><span class="tree-op">${n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
-            <div class="tree-metrics"><div class="tree-bar" title="${esc(title)}">${hasGranted?`<span class="memory-granted" data-series="granted" style="width:${grantedWidth}%"></span>`:''}${hasUsed?`<span class="memory-used" data-series="used" style="width:${usedWidth}%"></span>`:''}</div>
-            <div class="tree-value" title="${esc(t('tempDbReadsWrites'))}">${esc(value)}</div></div>
-          </div>`;
-        }
-        const v = metricValues(n);
-        const subWidth = Math.min(100, 100 * (v.subtree || 0) / maximum);
-        const selfWidth = Math.min(subWidth, 100 * (v.self || 0) / maximum);
-        const subtreeValue = formatNumber(v.subtree);
-        const value = subtreeValue;
-        return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
-          ${treeToggle(n)}
-          <div class="tree-name"><span class="tree-op">${n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
-          <div class="tree-metrics"><div class="tree-bar" title="${esc(t('subtree'))}: ${esc(subtreeValue)}; ${esc(t('selfCost'))}: ${esc(formatNumber(v.self))}"><span class="subtree" style="width:${subWidth}%;background:var(--cost)"></span><span class="self" style="width:${selfWidth}%;background:var(--cost)"></span></div>
-          <div class="tree-value" title="${esc(t('subtree'))}">${esc(value)}</div></div>
-        </div>`;
-      }).join('');
-      const operatorWidth = 390 + Math.max(0, ...nodes.map(n => n.depth)) * 15;
-      const waitWidth = state.metric === 'time' && s.waitStats?.length ? 270 + Math.max(...s.waitStats.map(wait => wait.type.length)) * 7 : 0;
-      const contentWidth = Math.max(operatorWidth, waitWidth);
-      els.tree.innerHTML = `<div class="tree-content" style="width:${contentWidth}px">${timeStats}${rowStats}${memoryGrantInfo}${rows}</div>`;
-      highlightTreeBranch();
-    }
-
-    function layoutGraph(statement) {
+    function layoutGraph(statement, selectedId, inlineSubplans) {
       const cardW = 220, cardH = 106, cardMaxW = 278, cardMaxH = 158;
       const levelStep = 190, siblingGap = 36, forestGap = 72, padX = 50, padY = 36;
       const halfCard = cardMaxW / 2;
-      const visibleChildren = node => node.duplicateGroup ? [] : node.children;
+      const visibleChildren = node => !inlineSubplans && node.duplicateGroup ? [] : node.children;
 
       // Reingold-Tilford-style contour packing: siblings move only enough for
       // their occupied horizontal contours to clear at every shared depth.
@@ -1374,15 +1287,13 @@
 
       const mainLayout = packForest(statement.roots.map(root => tidySubtree(root, visibleChildren)), forestGap);
       const mainBounds = assignPositions(mainLayout, '_layout', padX, padY);
-      const mainNodes = flatten(statement.roots).filter(n => {
-        let p=n.parent; while(p){ if(p.duplicateGroup) return false; p=p.parent; } return true;
-      });
+      const mainNodes = mainLayout.entries.map(entry => entry.node);
       let maxRight = mainBounds.right + 50;
       const mainBottom = mainBounds.bottom;
       const subplans = [];
       const zoneGap = 30, zonePadX = 50, zoneHeader = 52, zoneBottomPad = 28, maxAnchorShift = 220;
-      const zoneSpecs = statement.subplans.map(sp => {
-        const instance = sp.calls.find(call => state.selectedId === call.id || state.selectedId?.startsWith(call.id + '.')) || sp.root;
+      const zoneSpecs = (inlineSubplans ? [] : statement.subplans).map(sp => {
+        const instance = sp.calls.find(call => selectedId === call.id || selectedId?.startsWith(call.id + '.')) || sp.root;
         const layout = tidySubtree(instance,node=>node.children);
         const minX = Math.min(...layout.entries.map(entry => entry.x-halfCard));
         const maxX = Math.max(...layout.entries.map(entry => entry.x+halfCard));
@@ -1433,78 +1344,6 @@
       return `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`;
     }
 
-    function nodeCard(n, pos, sub, executionTime, maximum) {
-      const actualRows = n.runtime?.ActualRows ?? null;
-      const subtitle = n.objectLabel || (n.expressions[0] ? shortText(n.expressions[0],70) : n.logical);
-      const flags = [
-        n.warnings.length?`<span class="flag warn" tabindex="0" data-tip="${esc(t('flagWarning'))}" title="${esc(t('flagWarning'))}" aria-label="${esc(t('flagWarning'))}">!</span>`:'',
-        n.parallel?`<span class="flag parallel" tabindex="0" data-tip="${esc(t('flagParallel'))}" title="${esc(t('flagParallel'))}" aria-label="${esc(t('flagParallel'))}">∥</span>`:'',
-        ((n.runtime?.ActualExecutionMode || n.estimatedMode)==='Batch')?`<span class="flag batch" tabindex="0" data-tip="${esc(t('flagBatch'))}" title="${esc(t('flagBatch'))}" aria-label="${esc(t('flagBatch'))}">B</span>`:''
-      ].join('');
-      const call = !sub && n.duplicateGroup;
-      const subplanName = n.duplicateGroup ? t('reusableSubplan',{number:n.duplicateGroup.number}) : '';
-      const visualX = pos.x - (n.id===state.selectedId ? 29 : 0);
-      return `<article class="node-card ${n.id===state.selectedId?'selected expanded':''} ${n.warnings.length?'warning':''} ${call?'call-node':''}" data-id="${esc(n.id)}" data-node-id="${esc(n.nodeId)}" data-subplan="${sub}" style="left:${visualX}px;top:${pos.y}px" title="${esc(t('clickNode'))}">
-        <div class="node-top"><div class="node-title">${call?'↗ ':''}${esc(call ? subplanName : n.physical)}</div><div class="node-id">${performanceBadges(n,executionTime)}<span>#${esc(n.nodeId)}</span></div></div>
-        <div class="node-subtitle">${esc(call ? n.physical + (subtitle?' · '+subtitle:'') : subtitle || n.logical || '—')}</div><div class="node-flags">${flags}</div>
-        <div class="node-stats"><div class="stat"><div class="stat-label">${esc(t('rowsEstimateActual'))}</div><div class="stat-value" title="${esc(exactNumber(n.totalEstimatedRows))} / ${esc(exactNumber(actualRows))}">${formatRowsHtml(n.totalEstimatedRows)} / ${formatRowsHtml(actualRows)}</div></div><div class="stat"><div class="stat-label">${esc(t('timeCost'))}</div><div class="stat-value" title="${esc(timingTitle(n))}">${esc(ownTimeText(n))} / ${formatNumber(n.selfCost)}</div><div class="card-time-track" title="${esc(timingTitle(n))}">${timingSegments(n,maximum)}</div></div></div>
-        <div class="node-expanded"><div class="expanded-grid"><div class="expanded-item"><b>${esc(t('actualCpuTime'))}</b><span>${formatMs(n.runtime?.ActualCPUms)}</span></div><div class="expanded-item"><b>${esc(t('logicalReads'))}</b><span>${n.runtime?formatNumber(n.runtime.ActualLogicalReads):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('executions'))}</b><span>${n.runtime?formatNumber(n.runtime.ActualExecutions):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('outputColumns'))}</b><span>${formatNumber(n.outputs.length)}</span></div></div></div>
-      </article>`;
-    }
-
-    const GRAPH_EDGE_GAP = 24;
-
-    function graphDetailsInset() {
-      return els.detailsDrawer.classList.contains('open') ? els.detailsDrawer.offsetWidth : 0;
-    }
-
-    function updateGraphViewport() {
-      const layout = state.layout;
-      if (!layout) {
-        els.graphStage.style.width = '100%';
-        els.graphStage.style.height = '100%';
-        return;
-      }
-      const baseWidth = Math.max(layout.width, els.graph.scrollWidth);
-      const baseHeight = Math.max(layout.height, els.graph.scrollHeight);
-      const width = Math.max(els.canvasWrap.clientWidth, Math.ceil(baseWidth * state.zoom + graphDetailsInset() + GRAPH_EDGE_GAP));
-      const height = Math.max(els.canvasWrap.clientHeight, Math.ceil(baseHeight * state.zoom + GRAPH_EDGE_GAP));
-      els.graphStage.style.width = `${width}px`;
-      els.graphStage.style.height = `${height}px`;
-    }
-
-    function renderGraph() {
-      const s = currentStatement();
-      if (!s || !s.roots.length) {
-        state.layout = null;
-        els.graph.innerHTML = `<div style="padding:30px;color:var(--muted)">${esc(t('noGraphFromServer'))}</div>`;
-        els.graph.style.width='100%'; els.graph.style.height='100%'; updateGraphViewport(); return;
-      }
-      const layout = state.layout = layoutGraph(s);
-      const executionTime = optionalNumber(s.queryTimeStats.ElapsedTime);
-      const maximum = timeScale(flatten(s.roots));
-      const edges=[];
-      layout.mainNodes.forEach(n => {
-        if(n.parent && layout.mainNodes.includes(n.parent) && !n.parent.duplicateGroup) edges.push(`<path class="edge" d="${edgePath(n.parent._layout,n._layout,layout.cardW,layout.cardH)}"/>`);
-      });
-      layout.subplans.forEach(zone => {
-        zone.nodes.forEach(n => { if(n.parent && zone.nodes.includes(n.parent)) edges.push(`<path class="edge" d="${edgePath(n.parent._subLayout,n._subLayout,layout.cardW,layout.cardH)}"/>`); });
-        zone.sp.calls.forEach(call => {
-          const a=call._layout,b=zone.nodes[0]._subLayout;
-          if(a) edges.push(`<path class="edge call" d="${edgePath(a,b,layout.cardW,layout.cardH)}"/>`);
-        });
-      });
-      const zones=layout.subplans.map(z=>`<div class="subplan-zone" data-subplan-zone="${z.sp.number}" style="left:${z.x}px;top:${z.y}px;width:${z.width}px;height:${z.height}px"><div class="subplan-label">↗ ${esc(t('reusableSubplan',{number:z.sp.number}))} · ${z.sp.calls.length} ${esc(t('calls'))} · #${esc(z.nodes[0].nodeId)}</div></div>`).join('');
-      const mainCards=layout.mainNodes.map(n=>nodeCard(n,n._layout,false,executionTime,maximum)).join('');
-      const subCards=layout.subplans.flatMap(z=>z.nodes.map(n=>nodeCard(n,n._subLayout,true,executionTime,maximum))).join('');
-      els.graph.style.width=layout.width+'px'; els.graph.style.height=layout.height+'px';
-      els.graph.innerHTML=`${zones}<svg class="edges" width="${layout.width}" height="${layout.height}" aria-hidden="true">${edges.join('')}</svg>${mainCards}${subCards}`;
-      updateGraphViewport();
-      const selected=$(`.node-card[data-id="${CSS.escape(state.selectedId || '')}"]`,els.graph);
-      if(selected) selected.classList.add('expanded');
-
-    }
-
     function detailRows(entries, formatter = v => v) {
       return entries.filter(([,v]) => v !== '' && v !== null && v !== undefined).map(([k,v,html]) => `<div class="kv"><div class="k">${esc(k)}</div><div>${html === undefined ? esc(formatter(v,k)) : html}</div></div>`).join('');
     }
@@ -1530,98 +1369,527 @@
       return `<summary><span>${esc(title)}</span>${detailCopyButton(copies, value)}</summary>`;
     }
 
-    function renderDetails(n) {
-      els.drawerTitle.textContent = n.physical;
-      els.drawerSubtitle.textContent = `${n.logical || t('operator')} · NodeId ${n.nodeId}${n.objectLabel?' · '+n.objectLabel:''}`;
-      const actual = n.runtime;
-      const actualRows = n.runtime?.ActualRows ?? null;
-      const primary = [
-        [n.filteredLookup ? 'EstimateRows (XML)' : t('estimatedRows'), exactNumber(n.estimatedRows)],
-        [t('estimatedExecutions'), exactNumber(n.estimatedExecutions)],
-        [t('estimatedTotalRows'), exactNumber(n.totalEstimatedRows)],
-        [t('actualRowsAllExecutions'), exactNumber(actualRows)],
-        [t('actualRowsRead'), exactNumber(actual?.ActualRowsRead)],
-        [t('executions'), exactNumber(actual?.ActualExecutions)],
-        [t('ownTime') + ' (ms)', (n.timing.derived ? '≈ ' : '') + exactNumber(n.timing.self)],
-        [t('subtreeTime') + ' (ms)', (n.timing.totalDerived ? '≈ ' : '') + exactNumber(n.timing.total)],
-        [t('timingThread'), n.timing.thread],
-        [t('actualTime') + ' (ms)', exactNumber(n.elapsed)],
-        [t('actualCpuTime') + ' (ms)', exactNumber(actual?.ActualCPUms)],
-        [t('subtreeCost'), exactNumber(n.estimatedCost)], [t('selfCost'), formatNumber(n.selfCost)],
-        [t('mode'), actual?.ActualExecutionMode], ['EstimatedExecutionMode', n.estimatedMode],
-        [t('actualJoinType'), actual?.ActualJoinType]
-      ];
-      const io = actual ? [
-        [t('logicalReads'),exactNumber(actual.ActualLogicalReads)],[t('physicalReads'),exactNumber(actual.ActualPhysicalReads)],[t('readAhead'),exactNumber(actual.ActualReadAheads)],
-        [t('lobLogicalReads'),exactNumber(actual.ActualLobLogicalReads)],[t('lobPhysicalReads'),exactNumber(actual.ActualLobPhysicalReads)],[t('scans'),exactNumber(actual.ActualScans)]
-      ] : [];
-      const estimates = [['Estimate CPU',exactNumber(n.estimateCPU)],['Estimate IO',exactNumber(n.estimateIO)],[t('averageRowSize') + ' (B)',exactNumber(n.avgRowSize)],[t('estimatedRowsRead'),exactNumber(n.estimatedRowsRead)],[t('tableCardinality'),exactNumber(n.tableCardinality)],['Rebinds / Rewinds',`${exactNumber(n.estimateRebinds)} / ${exactNumber(n.estimateRewinds)}`]];
-      const objectRows = Object.entries(n.object);
-      const attributeRows = Object.entries(n.attributes).filter(([k]) => !['NodeId','PhysicalOp','LogicalOp','EstimateRows','EstimatedTotalSubtreeCost','EstimateCPU','EstimateIO'].includes(k));
-      const threadTables = actual?.threadRows.map(row => Object.entries(row)) || [];
-      const copies = new Map();
-      els.drawerBody.innerHTML = `
-        <section class="detail-section">${detailHeading(t('primaryMetrics'),copies,detailTsv(primary))}${detailRows(primary)}${n.elapsed !== null ?`<div class="detail-note">${esc(t('timingExplanation'))}</div>`:''}</section>
-        ${io.length?`<section class="detail-section">${detailHeading(t('ioAndCache'),copies,detailTsv(io))}${detailRows(io)}</section>`:''}
-        ${n.warnings.length?`<section class="detail-section">${detailHeading(t('warnings'),copies,n.warnings.join('\n'))}<div class="chip-list">${n.warnings.map(x=>`<span class="chip" style="border-color:#705e2b;color:#f4d77c">${esc(x)}</span>`).join('')}</div></section>`:''}
-        ${objectRows.length?`<section class="detail-section">${detailHeading(t('object'),copies,detailTsv(objectRows))}${detailRows(objectRows)}</section>`:''}
-        ${n.expressions.length?`<details class="detail-section detail-collapsible">${detailSummary(t('operandsPredicates'),copies,n.expressions.join('\n'))}<div class="detail-content">${n.expressions.map(x=>`<div class="expression">${esc(x)}</div>`).join('')}</div></details>`:''}
-        ${n.outputs.length?`<details class="detail-section detail-collapsible">${detailSummary(`${t('outputColumns')} (${n.outputs.length})`,copies,n.outputs.join('\n'))}<div class="detail-content chip-list">${n.outputs.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div></details>`:''}
-        ${n.defined.length?`<details class="detail-section detail-collapsible">${detailSummary(t('definedValues'),copies,n.defined.join('\n'))}<div class="detail-content chip-list">${n.defined.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div></details>`:''}
-        <section class="detail-section">${detailHeading(t('optimizerEstimates'),copies,detailTsv(estimates))}${detailRows(estimates)}</section>
-        ${n.spills.length?`<section class="detail-section">${detailHeading('Spill to tempdb',copies,n.spills.map(x=>detailTsv(Object.entries(x))).join('\n\n'))}${n.spills.map(x=>detailRows(Object.entries(x))).join('')}</section>`:''}
-        <section class="detail-section">${detailHeading(t('showPlanAttributes'),copies,detailTsv(attributeRows))}${detailRows(attributeRows)}</section>
-        ${threadTables.length?`<section class="detail-section">${detailHeading(`${t('threads')} (${threadTables.length})`,copies,threadTables.map(rows=>detailTsv(rows)).join('\n\n'))}${threadTables.map(rows=>detailRows(rows)).join('')}</section>`:''}`;
-      state.detailCopies = copies;
-    }
+    function createPlanView(els, state, layer = null) {
+      function currentStatement() { return state.plan?.statements[state.statementIndex] || null; }
+      function currentNodes() { const s = currentStatement(); return s ? flatten(s.roots) : []; }
+      function selectedNode() { return currentNodes().find(n => n.id === state.selectedId) || null; }
 
-    function centerGraphNode(id, behavior = 'smooth') {
-      if (!id) return;
-      const card = $(`.node-card[data-id="${CSS.escape(id)}"]`, els.graph);
-      if (!card) return;
-      updateGraphViewport();
-      const visibleWidth = Math.max(1, els.canvasWrap.clientWidth - graphDetailsInset());
-      const left = (card.offsetLeft + card.offsetWidth / 2) * state.zoom - visibleWidth / 2;
-      const top = (card.offsetTop + card.offsetHeight / 2) * state.zoom - els.canvasWrap.clientHeight / 2;
-      const maxLeft = Math.max(0, els.graphStage.scrollWidth - els.canvasWrap.clientWidth);
-      const maxTop = Math.max(0, els.graphStage.scrollHeight - els.canvasWrap.clientHeight);
-      els.canvasWrap.scrollTo({left:Math.max(0,Math.min(maxLeft,left)),top:Math.max(0,Math.min(maxTop,top)),behavior});
-    }
-
-    function centerTreeNode(id, behavior = 'smooth') {
-      if (!id) return;
-      const row = $(`.tree-row[data-id="${CSS.escape(id)}"]`, els.tree);
-      const node = currentNodes().find(candidate => candidate.id === id);
-      if (!row || !node) return;
-      const top = row.offsetTop + row.offsetHeight / 2 - els.tree.clientHeight / 2;
-      const left = node.depth * 15 - 25;
-      els.tree.scrollTo({
-        top:Math.max(0,Math.min(els.tree.scrollHeight-els.tree.clientHeight,top)),
-        left:Math.max(0,Math.min(els.tree.scrollWidth-els.tree.clientWidth,left)),
-        behavior
-      });
-    }
-
-    function selectNode(id, { centerGraph = false, centerTree = false, toggle = true } = {}) {
-      const nextId = id && (!toggle || state.selectedId !== id) ? id : null;
-      const nextNode = nextId ? currentNodes().find(node => node.id === nextId) : null;
-      if (centerTree && nextNode) {
-        let parent = nextNode.parent;
-        while (parent) { state.collapsedIds.delete(parent.id); parent = parent.parent; }
+      function renderAll() {
+        renderHeader();
+        const statement = currentStatement();
+        const queryText = statement.batchText || statement.text;
+        const meaningfulQuery = Boolean(queryText && !/^Statement\d+$/i.test(queryText.trim()));
+        els.queryBtn.disabled = !meaningfulQuery;
+        els.queryBtn.textContent = meaningfulQuery ? t('showQuery') : t('queryUnavailable');
+        els.queryBtn.title = meaningfulQuery ? shortText(queryText,240) : t('queryUnavailable');
+        renderTabs();
+        renderTree();
+        renderGraph();
+        const node = selectedNode();
+        if (node) renderDetails(node);
       }
-      state.selectedId = nextId;
-      renderTree(); renderGraph();
-      const node=selectedNode();
-      if(node) {
-        renderDetails(node);
-        if(!state.detailsLocked) els.detailsDrawer.classList.add('open');
+
+      function renderHeader() {
+        const p = state.plan;
+        const s = currentStatement();
+        els.planTitle.textContent = p.name;
+        els.planTitle.title = p.name;
+        els.planMeta.innerHTML = `${esc(s.actual ? t('actualPlan') : t('estimatedPlan'))} · ${p.statements.length} ${esc(t('statementsShort'))} · ${p.nodeCount} ${esc(t('nodesShort'))}${p.build ? ` · <span title="${esc(t('buildHint'))}">${esc(t('sqlServerBuild'))} ${esc(p.build)}</span>` : ''}`;
+        const stats = [
+          [t('totalExecutionTime'), s.queryTimeStats.ElapsedTime, formatMs, 'QueryTimeStats.ElapsedTime (ms)'],
+          ['CPU', s.queryTimeStats.CpuTime, formatMs, 'QueryTimeStats.CpuTime (ms)'],
+          [t('planningTime'), s.queryPlan.CompileTime, formatMs, 'QueryPlan.CompileTime (ms)'],
+          [t('peakQueryMemory'), s.actual ? s.memoryGrant.MaxUsedMemory : null, formatBytes, 'MemoryGrantInfo.MaxUsedMemory (KB)']
+        ].filter(([,value]) => optionalNumber(value) !== null);
+        els.planStats.innerHTML = stats.map(([label,value,format,source]) => `<span class="plan-stat" title="${esc(source)} = ${esc(value)}"><b>${esc(label)}:</b> ${esc(format(value))}</span>`).join('');
+      }
+
+      function beginPlanRename() {
+        if (!state.plan || state.renamingPlan) return;
+        state.renamingPlan = true;
+        els.planTitleInput.value = state.plan.name;
+        els.planTitle.classList.add('hidden');
+        els.renamePlanBtn.classList.add('hidden');
+        els.planTitleInput.classList.remove('hidden');
+        els.planTitleInput.focus();
+        els.planTitleInput.select();
+      }
+
+      async function finishPlanRename(save) {
+        if (!state.renamingPlan) return;
+        const nextName = els.planTitleInput.value.trim();
+        state.renamingPlan = false;
+        els.planTitleInput.classList.add('hidden');
+        els.planTitle.classList.remove('hidden');
+        els.renamePlanBtn.classList.remove('hidden');
+        if (!save || !nextName || !state.plan || nextName === state.plan.name) return;
+        state.plan.name = nextName;
+        state.currentFile = nextName;
+        renderHeader();
+        try {
+          const id = await hashText(state.currentXml);
+          const saved = (await historyStore.list()).find(item => item.id === id);
+          if (saved) await historyStore.save({...saved,name:nextName});
+          await refreshHistory();
+          toast(t('planRenamed'));
+        } catch {
+          toast(t('planRenameFailed'),true);
+        }
+      }
+
+      function renderTabs() {
+        const statements = state.plan.statements;
+        els.statementTabs.classList.toggle('hidden', statements.length <= 1);
+        els.statementTabs.innerHTML = statements.map((s,i) => `<button class="statement-tab ${i===state.statementIndex?'active':''}" data-index="${i}" title="${esc(shortText(s.text,180))}">${esc(t('queryNumber',{number:i+1}))} · ${esc(s.type || t('query'))}</button>`).join('');
+      }
+
+      function metricValues(node) {
+        return { subtree: node.estimatedCost, self: node.selfCost };
+      }
+
+      function visibleTreeNodes(roots) {
+        const result = [];
+        const visit = node => {
+          result.push(node);
+          if (!state.collapsedIds.has(node.id)) node.children.forEach(visit);
+        };
+        roots.forEach(visit);
+        return result;
+      }
+
+      function treeToggle(n) {
+        if (!n.children.length) return '';
+        const collapsed = state.collapsedIds.has(n.id);
+        const label = t(collapsed ? 'expandSubtree' : 'collapseSubtree');
+        return `<button class="tree-toggle" data-toggle="${esc(n.id)}" aria-expanded="${!collapsed}" title="${esc(label)}" aria-label="${esc(label)}">${collapsed?'▸':'▾'}</button>`;
+      }
+
+      let treePointer = null;
+      let hoveredTreeRow = null;
+
+      function highlightTreeBranch(target = treePointer && document.elementFromPoint(treePointer.x, treePointer.y)) {
+        const candidate = target?.closest('.tree-row');
+        const row = els.tree.contains(candidate) ? candidate : null;
+        if (row === hoveredTreeRow) return;
+        hoveredTreeRow = row;
+        const id = row?.dataset.id;
+        for (const item of els.tree.querySelectorAll('.tree-row')) {
+          item.classList.toggle('dimmed', Boolean(id && item !== row && !item.dataset.id.startsWith(id + '.')));
+        }
+      }
+
+      function renderTree() {
+        const s = currentStatement();
+        $$('button', els.metricSwitch).forEach(b => b.classList.toggle('active', b.dataset.metric === state.metric));
+        els.expandAllBtn.disabled = state.collapsedIds.size === 0;
+        const timeStats = state.metric === 'time' ? renderTimeStats(s) : '';
+        const rowStats = state.metric === 'rows' ? renderRowStats(s) : '';
+        const memoryGrantInfo = state.metric === 'memory' ? renderMemoryGrantInfo(s) : '';
+        if (!s || !s.roots.length) {
+          els.tree.innerHTML = `<div class="tree-content">${timeStats}${rowStats}${memoryGrantInfo}<div style="padding:20px;color:var(--muted)">${esc(t('noStatementGraph'))}</div></div>`;
+          els.metricNotice.textContent = '';
+          highlightTreeBranch(null);
+          return;
+        }
+        const allNodes = flatten(s.roots);
+        const nodes = visibleTreeNodes(s.roots);
+        const timeMissing = state.metric === 'time' && !allNodes.some(n => n.elapsed !== null);
+        if (state.metric === 'time') els.metricNotice.innerHTML = timeMissing ? esc(t('timeUnavailable')) :
+          `<span class="rows-legend"><span><i class="metric-dot" style="background:var(--time)"></i>${esc(t('ownTime'))}</span><span><i class="metric-dot" style="background:#246653"></i>${esc(t('descendantTime'))}</span><span><i class="metric-dot time-unattributed"></i>${esc(t('unattributed'))}</span></span>`;
+        else if (state.metric === 'rows') els.metricNotice.innerHTML = `<span class="rows-legend"><span><i class="metric-dot" style="background:#4fd0a4"></i>${esc(t('closeShort'))}</span><span><i class="metric-dot" style="background:#fddb61"></i>${esc(t('rowSeverity2'))}</span><span><i class="metric-dot" style="background:#ee8800"></i>${esc(t('rowSeverity3'))}</span><span><i class="metric-dot" style="background:#ff5964"></i>${esc(t('rowSeverity4'))}</span></span>`;
+        else if (state.metric === 'memory') els.metricNotice.innerHTML = `<span class="rows-legend"><span><i class="metric-dot" style="background:#554779"></i>${esc(t('grantedMemory'))}</span><span><i class="metric-dot" style="background:var(--memory)"></i>${esc(t('usedMemory'))}</span><span>${esc(t('tempDbReadsWrites'))}</span></span>`;
+        else els.metricNotice.textContent = '';
+        const maximum = state.metric === 'rows'
+          ? Math.max(...allNodes.flatMap(n => [n.totalEstimatedRows, n.runtime?.ActualRows ?? 0]), 0.0000001)
+          : state.metric === 'time'
+            ? timeScale(allNodes)
+            : state.metric === 'memory'
+              ? 1
+          : Math.max(...s.roots.map(r => metricValues(r).subtree || 0), ...allNodes.map(n => metricValues(n).subtree || 0), 0.0000001);
+        const rows = nodes.map(n => {
+          if (state.metric === 'rows') {
+            const estimated = n.totalEstimatedRows;
+            const actual = n.runtime?.ActualRows ?? null;
+            const estimate = estimateInfo(n);
+            const severity = estimate?.severity ?? 'unknown';
+            const accuracyText = estimate ? t(actual > estimated ? 'underestimated' : actual < estimated ? 'overestimated' : 'closeEstimate') : '';
+            return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
+              ${treeToggle(n)}
+              <div class="tree-name"><span class="tree-op">${!layer && n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
+              <div class="tree-metrics"><div class="tree-bar" title="${esc(t('rowsEstimateActual'))}: ${esc(exactNumber(estimated))} / ${esc(exactNumber(actual))}. ${esc(accuracyText)}">${rowsBarSegments(estimated,actual,maximum,severity)}</div>
+              <div class="tree-value" title="${esc(exactNumber(estimated))} / ${esc(exactNumber(actual))}">${formatRowsHtml(estimated)} / ${formatRowsHtml(actual)}</div></div>
+            </div>`;
+          }
+          if (state.metric === 'time') {
+            return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
+              ${treeToggle(n)}
+              <div class="tree-name"><span class="tree-op">${!layer && n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
+              <div class="tree-metrics"><div class="tree-bar" title="${esc(timingTitle(n))}">${timingSegments(n,maximum)}</div>
+              <div class="tree-value" title="${esc(timingTitle(n))}">${esc(ownTimeText(n))}</div></div>
+            </div>`;
+          }
+          if (state.metric === 'memory') {
+            const memory=n.spillMemory,hasGranted=memory?.grantedMemoryKb!==null&&memory?.grantedMemoryKb!==undefined,hasUsed=memory?.usedMemoryKb!==null&&memory?.usedMemoryKb!==undefined;
+            const granted=hasGranted?memory.grantedMemoryKb:null,used=hasUsed?memory.usedMemoryKb:null;
+            const memoryScale = Math.max(granted || 0, used || 0, 0.0000001);
+            const grantedWidth = 100 * (granted || 0) / memoryScale, usedWidth = 100 * (used || 0) / memoryScale;
+            const reads=memory?.readsFromTempDb,writes=memory?.writesToTempDb;
+            const value=memory?`${reads===null?t('missing'):formatNumber(reads)} / ${writes===null?t('missing'):formatNumber(writes)}`:`${t('missing')} / ${t('missing')}`;
+            const title=memory?`${t('grantedMemory')}: ${hasGranted?formatBytes(granted):t('missing')}; ${t('usedMemory')}: ${hasUsed?formatBytes(used):t('missing')}`:t('memoryUnavailable');
+            return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
+              ${treeToggle(n)}
+              <div class="tree-name"><span class="tree-op">${!layer && n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
+              <div class="tree-metrics"><div class="tree-bar" title="${esc(title)}">${hasGranted?`<span class="memory-granted" data-series="granted" style="width:${grantedWidth}%"></span>`:''}${hasUsed?`<span class="memory-used" data-series="used" style="width:${usedWidth}%"></span>`:''}</div>
+              <div class="tree-value" title="${esc(t('tempDbReadsWrites'))}">${esc(value)}</div></div>
+            </div>`;
+          }
+          const v = metricValues(n);
+          const subWidth = Math.min(100, 100 * (v.subtree || 0) / maximum);
+          const selfWidth = Math.min(subWidth, 100 * (v.self || 0) / maximum);
+          const subtreeValue = formatNumber(v.subtree);
+          const value = subtreeValue;
+          return `<div class="tree-row ${n.id===state.selectedId?'selected':''}" data-id="${esc(n.id)}" style="--depth:${n.depth}">
+            ${treeToggle(n)}
+            <div class="tree-name"><span class="tree-op">${!layer && n.duplicateGroup?'<span class="call-mark">↗</span>':''}${esc(n.physical)}</span><span class="tree-object">${esc(n.objectLabel || n.logical || '')}</span></div>
+            <div class="tree-metrics"><div class="tree-bar" title="${esc(t('subtree'))}: ${esc(subtreeValue)}; ${esc(t('selfCost'))}: ${esc(formatNumber(v.self))}"><span class="subtree" style="width:${subWidth}%;background:var(--cost)"></span><span class="self" style="width:${selfWidth}%;background:var(--cost)"></span></div>
+            <div class="tree-value" title="${esc(t('subtree'))}">${esc(value)}</div></div>
+          </div>`;
+        }).join('');
+        const operatorWidth = 390 + Math.max(0, ...nodes.map(n => n.depth)) * 15;
+        const waitWidth = state.metric === 'time' && s.waitStats?.length ? 270 + Math.max(...s.waitStats.map(wait => wait.type.length)) * 7 : 0;
+        const contentWidth = Math.max(operatorWidth, waitWidth);
+        els.tree.innerHTML = `<div class="tree-content" style="width:${contentWidth}px">${timeStats}${rowStats}${memoryGrantInfo}${rows}</div>`;
+        highlightTreeBranch();
+      }
+
+      function nodeCard(n, pos, sub, executionTime, maximum) {
+        const actualRows = n.runtime?.ActualRows ?? null;
+        const subtitle = n.objectLabel || (n.expressions[0] ? shortText(n.expressions[0],70) : n.logical);
+        const flags = [
+          n.warnings.length?`<span class="flag warn" tabindex="0" data-tip="${esc(t('flagWarning'))}" title="${esc(t('flagWarning'))}" aria-label="${esc(t('flagWarning'))}">!</span>`:'',
+          n.parallel?`<span class="flag parallel" tabindex="0" data-tip="${esc(t('flagParallel'))}" title="${esc(t('flagParallel'))}" aria-label="${esc(t('flagParallel'))}">∥</span>`:'',
+          ((n.runtime?.ActualExecutionMode || n.estimatedMode)==='Batch')?`<span class="flag batch" tabindex="0" data-tip="${esc(t('flagBatch'))}" title="${esc(t('flagBatch'))}" aria-label="${esc(t('flagBatch'))}">B</span>`:''
+        ].join('');
+        const call = !layer && !sub && n.duplicateGroup;
+        const subplanName = n.duplicateGroup ? t('reusableSubplan',{number:n.duplicateGroup.number}) : '';
+        const visualX = pos.x - (n.id===state.selectedId ? 29 : 0);
+        return `<article class="node-card ${n.id===state.selectedId?'selected expanded':''} ${n.warnings.length?'warning':''} ${call?'call-node':''}" data-id="${esc(n.id)}" data-node-id="${esc(n.nodeId)}" data-subplan="${sub}" style="left:${visualX}px;top:${pos.y}px" title="${esc(t('clickNode'))}">
+          <div class="node-top"><div class="node-title">${call?'↗ ':''}${esc(call ? subplanName : n.physical)}</div><div class="node-id">${performanceBadges(n,executionTime)}<span>#${esc(n.nodeId)}</span></div></div>
+          <div class="node-subtitle">${esc(call ? n.physical + (subtitle?' · '+subtitle:'') : subtitle || n.logical || '—')}</div><div class="node-flags">${flags}</div>
+          <div class="node-stats"><div class="stat"><div class="stat-label">${esc(t('rowsEstimateActual'))}</div><div class="stat-value" title="${esc(exactNumber(n.totalEstimatedRows))} / ${esc(exactNumber(actualRows))}">${formatRowsHtml(n.totalEstimatedRows)} / ${formatRowsHtml(actualRows)}</div></div><div class="stat"><div class="stat-label">${esc(t('timeCost'))}</div><div class="stat-value" title="${esc(timingTitle(n))}">${esc(ownTimeText(n))} / ${formatNumber(n.selfCost)}</div><div class="card-time-track" title="${esc(timingTitle(n))}">${timingSegments(n,maximum)}</div></div></div>
+          <div class="node-expanded"><div class="expanded-grid"><div class="expanded-item"><b>${esc(t('actualCpuTime'))}</b><span>${formatMs(n.runtime?.ActualCPUms)}</span></div><div class="expanded-item"><b>${esc(t('logicalReads'))}</b><span>${n.runtime?formatNumber(n.runtime.ActualLogicalReads):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('executions'))}</b><span>${n.runtime?formatNumber(n.runtime.ActualExecutions):t('missing')}</span></div><div class="expanded-item"><b>${esc(t('outputColumns'))}</b><span>${formatNumber(n.outputs.length)}</span></div></div></div>
+        </article>`;
+      }
+
+      const GRAPH_EDGE_GAP = 24;
+
+      function graphDetailsInset() {
+        return els.detailsDrawer.classList.contains('open') ? els.detailsDrawer.offsetWidth : 0;
+      }
+
+      function updateGraphViewport() {
+        if (layer) return;
+        const layout = state.layout;
+        if (!layout) {
+          els.graphStage.style.width = '100%';
+          els.graphStage.style.height = '100%';
+          return;
+        }
+        const baseWidth = Math.max(layout.width, els.graph.scrollWidth);
+        const baseHeight = Math.max(layout.height, els.graph.scrollHeight);
+        const width = Math.max(els.canvasWrap.clientWidth, Math.ceil(baseWidth * state.zoom + graphDetailsInset() + GRAPH_EDGE_GAP));
+        const height = Math.max(els.canvasWrap.clientHeight, Math.ceil(baseHeight * state.zoom + GRAPH_EDGE_GAP));
+        els.graphStage.style.width = `${width}px`;
+        els.graphStage.style.height = `${height}px`;
+      }
+
+      let layoutStatement = null;
+      function renderGraph() {
+        const s = currentStatement();
+        if (!s || !s.roots.length) {
+          state.layout = null;
+          els.graph.innerHTML = layer ? '' : `<div style="padding:30px;color:var(--muted)">${esc(t('noGraphFromServer'))}</div>`;
+          els.graph.style.width='100%'; els.graph.style.height='100%'; updateGraphViewport(); return;
+        }
+        // Inline comparison branches keep the same layout when a card is selected.
+        if (!layer || s !== layoutStatement || !state.layout) state.layout = layoutGraph(s, state.selectedId, Boolean(layer));
+        layoutStatement = s;
+        const layout = state.layout;
+        const executionTime = optionalNumber(s.queryTimeStats.ElapsedTime);
+        const maximum = timeScale(flatten(s.roots));
+        const edges=[];
+        layout.mainNodes.forEach(n => {
+          if(n.parent) edges.push(`<path class="edge" data-child="${esc(n.id)}" d="${edgePath(n.parent._layout,n._layout,layout.cardW,layout.cardH)}"/>`);
+        });
+        layout.subplans.forEach(zone => {
+          zone.nodes.forEach(n => { if(n.parent && zone.nodes.includes(n.parent)) edges.push(`<path class="edge" d="${edgePath(n.parent._subLayout,n._subLayout,layout.cardW,layout.cardH)}"/>`); });
+          zone.sp.calls.forEach(call => {
+            const a=call._layout,b=zone.nodes[0]._subLayout;
+            if(a) edges.push(`<path class="edge call" d="${edgePath(a,b,layout.cardW,layout.cardH)}"/>`);
+          });
+        });
+        const zones=layout.subplans.map(z=>`<div class="subplan-zone" data-subplan-zone="${z.sp.number}" style="left:${z.x}px;top:${z.y}px;width:${z.width}px;height:${z.height}px"><div class="subplan-label">↗ ${esc(t('reusableSubplan',{number:z.sp.number}))} · ${z.sp.calls.length} ${esc(t('calls'))} · #${esc(z.nodes[0].nodeId)}</div></div>`).join('');
+        const mainCards=layout.mainNodes.map(n=>nodeCard(n,n._layout,false,executionTime,maximum)).join('');
+        const subCards=layout.subplans.flatMap(z=>z.nodes.map(n=>nodeCard(n,n._subLayout,true,executionTime,maximum))).join('');
+        els.graph.style.width=layout.width+'px'; els.graph.style.height=layout.height+'px';
+        els.graph.innerHTML=`${zones}<svg class="edges" width="${layout.width}" height="${layout.height}" aria-hidden="true">${edges.join('')}</svg>${mainCards}${subCards}`;
         updateGraphViewport();
-        if(centerGraph) requestAnimationFrame(() => centerGraphNode(node.id));
-        if(centerTree) requestAnimationFrame(() => centerTreeNode(node.id));
-      } else {
+        if (layer) indexLayerGraph();
+        const selected=$(`.node-card[data-id="${CSS.escape(state.selectedId || '')}"]`,els.graph);
+        if(selected) selected.classList.add('expanded');
+
+      }
+
+      function renderDetails(n) {
+        els.drawerTitle.textContent = n.physical;
+        els.drawerSubtitle.textContent = `${n.logical || t('operator')} · NodeId ${n.nodeId}${n.objectLabel?' · '+n.objectLabel:''}`;
+        const actual = n.runtime;
+        const actualRows = n.runtime?.ActualRows ?? null;
+        const primary = [
+          [n.filteredLookup ? 'EstimateRows (XML)' : t('estimatedRows'), exactNumber(n.estimatedRows)],
+          [t('estimatedExecutions'), exactNumber(n.estimatedExecutions)],
+          [t('estimatedTotalRows'), exactNumber(n.totalEstimatedRows)],
+          [t('actualRowsAllExecutions'), exactNumber(actualRows)],
+          [t('actualRowsRead'), exactNumber(actual?.ActualRowsRead)],
+          [t('executions'), exactNumber(actual?.ActualExecutions)],
+          [t('ownTime') + ' (ms)', (n.timing.derived ? '≈ ' : '') + exactNumber(n.timing.self)],
+          [t('subtreeTime') + ' (ms)', (n.timing.totalDerived ? '≈ ' : '') + exactNumber(n.timing.total)],
+          [t('timingThread'), n.timing.thread],
+          [t('actualTime') + ' (ms)', exactNumber(n.elapsed)],
+          [t('actualCpuTime') + ' (ms)', exactNumber(actual?.ActualCPUms)],
+          [t('subtreeCost'), exactNumber(n.estimatedCost)], [t('selfCost'), formatNumber(n.selfCost)],
+          [t('mode'), actual?.ActualExecutionMode], ['EstimatedExecutionMode', n.estimatedMode],
+          [t('actualJoinType'), actual?.ActualJoinType]
+        ];
+        const io = actual ? [
+          [t('logicalReads'),exactNumber(actual.ActualLogicalReads)],[t('physicalReads'),exactNumber(actual.ActualPhysicalReads)],[t('readAhead'),exactNumber(actual.ActualReadAheads)],
+          [t('lobLogicalReads'),exactNumber(actual.ActualLobLogicalReads)],[t('lobPhysicalReads'),exactNumber(actual.ActualLobPhysicalReads)],[t('scans'),exactNumber(actual.ActualScans)]
+        ] : [];
+        const estimates = [['Estimate CPU',exactNumber(n.estimateCPU)],['Estimate IO',exactNumber(n.estimateIO)],[t('averageRowSize') + ' (B)',exactNumber(n.avgRowSize)],[t('estimatedRowsRead'),exactNumber(n.estimatedRowsRead)],[t('tableCardinality'),exactNumber(n.tableCardinality)],['Rebinds / Rewinds',`${exactNumber(n.estimateRebinds)} / ${exactNumber(n.estimateRewinds)}`]];
+        const objectRows = Object.entries(n.object);
+        const attributeRows = Object.entries(n.attributes).filter(([k]) => !['NodeId','PhysicalOp','LogicalOp','EstimateRows','EstimatedTotalSubtreeCost','EstimateCPU','EstimateIO'].includes(k));
+        const threadTables = actual?.threadRows.map(row => Object.entries(row)) || [];
+        const copies = new Map();
+        els.drawerBody.innerHTML = `
+          <section class="detail-section">${detailHeading(t('primaryMetrics'),copies,detailTsv(primary))}${detailRows(primary)}${n.elapsed !== null ?`<div class="detail-note">${esc(t('timingExplanation'))}</div>`:''}</section>
+          ${io.length?`<section class="detail-section">${detailHeading(t('ioAndCache'),copies,detailTsv(io))}${detailRows(io)}</section>`:''}
+          ${n.warnings.length?`<section class="detail-section">${detailHeading(t('warnings'),copies,n.warnings.join('\n'))}<div class="chip-list">${n.warnings.map(x=>`<span class="chip" style="border-color:#705e2b;color:#f4d77c">${esc(x)}</span>`).join('')}</div></section>`:''}
+          ${objectRows.length?`<section class="detail-section">${detailHeading(t('object'),copies,detailTsv(objectRows))}${detailRows(objectRows)}</section>`:''}
+          ${n.expressions.length?`<details class="detail-section detail-collapsible">${detailSummary(t('operandsPredicates'),copies,n.expressions.join('\n'))}<div class="detail-content">${n.expressions.map(x=>`<div class="expression">${esc(x)}</div>`).join('')}</div></details>`:''}
+          ${n.outputs.length?`<details class="detail-section detail-collapsible">${detailSummary(`${t('outputColumns')} (${n.outputs.length})`,copies,n.outputs.join('\n'))}<div class="detail-content chip-list">${n.outputs.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div></details>`:''}
+          ${n.defined.length?`<details class="detail-section detail-collapsible">${detailSummary(t('definedValues'),copies,n.defined.join('\n'))}<div class="detail-content chip-list">${n.defined.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div></details>`:''}
+          <section class="detail-section">${detailHeading(t('optimizerEstimates'),copies,detailTsv(estimates))}${detailRows(estimates)}</section>
+          ${n.spills.length?`<section class="detail-section">${detailHeading('Spill to tempdb',copies,n.spills.map(x=>detailTsv(Object.entries(x))).join('\n\n'))}${n.spills.map(x=>detailRows(Object.entries(x))).join('')}</section>`:''}
+          <section class="detail-section">${detailHeading(t('showPlanAttributes'),copies,detailTsv(attributeRows))}${detailRows(attributeRows)}</section>
+          ${threadTables.length?`<section class="detail-section">${detailHeading(`${t('threads')} (${threadTables.length})`,copies,threadTables.map(rows=>detailTsv(rows)).join('\n\n'))}${threadTables.map(rows=>detailRows(rows)).join('')}</section>`:''}`;
+        state.detailCopies = copies;
+      }
+
+      function centerGraphNode(id, behavior = 'smooth') {
+        if (!id) return;
+        const card = $(`.node-card[data-id="${CSS.escape(id)}"]`, els.graph);
+        if (!card) return;
+        if (layer) { centerLayerCard(card); return; }
+        updateGraphViewport();
+        const visibleWidth = Math.max(1, els.canvasWrap.clientWidth - graphDetailsInset());
+        const left = (card.offsetLeft + card.offsetWidth / 2) * state.zoom - visibleWidth / 2;
+        const top = (card.offsetTop + card.offsetHeight / 2) * state.zoom - els.canvasWrap.clientHeight / 2;
+        const maxLeft = Math.max(0, els.graphStage.scrollWidth - els.canvasWrap.clientWidth);
+        const maxTop = Math.max(0, els.graphStage.scrollHeight - els.canvasWrap.clientHeight);
+        els.canvasWrap.scrollTo({left:Math.max(0,Math.min(maxLeft,left)),top:Math.max(0,Math.min(maxTop,top)),behavior});
+      }
+
+      function centerTreeNode(id, behavior = 'smooth') {
+        if (!id) return;
+        const row = $(`.tree-row[data-id="${CSS.escape(id)}"]`, els.tree);
+        const node = currentNodes().find(candidate => candidate.id === id);
+        if (!row || !node) return;
+        const top = row.offsetTop + row.offsetHeight / 2 - els.tree.clientHeight / 2;
+        const left = node.depth * 15 - 25;
+        els.tree.scrollTo({
+          top:Math.max(0,Math.min(els.tree.scrollHeight-els.tree.clientHeight,top)),
+          left:Math.max(0,Math.min(els.tree.scrollWidth-els.tree.clientWidth,left)),
+          behavior
+        });
+      }
+
+      function selectNode(id, { centerGraph = false, centerTree = false, toggle = true } = {}) {
+        if (id && layer) comparison.activate(layer, centerGraph);
+        const nextId = id && (!toggle || state.selectedId !== id) ? id : null;
+        const nextNode = nextId ? currentNodes().find(node => node.id === nextId) : null;
+        if (centerTree && nextNode) {
+          let parent = nextNode.parent;
+          while (parent) { state.collapsedIds.delete(parent.id); parent = parent.parent; }
+        }
+        state.selectedId = nextId;
+        renderTree(); renderGraph();
+        const node=selectedNode();
+        if(node) {
+          renderDetails(node);
+          if(!state.detailsLocked) els.detailsDrawer.classList.add('open');
+          updateGraphViewport();
+          if(centerGraph) requestAnimationFrame(() => centerGraphNode(node.id));
+          if(centerTree) requestAnimationFrame(() => centerTreeNode(node.id));
+        } else {
+          els.detailsDrawer.classList.remove('open');
+          updateGraphViewport();
+        }
+      }
+
+      function setDetailsLocked(locked) {
+        state.detailsLocked = locked;
+        els.hideDetailsCheck.checked = locked;
+        els.detailsHandle.classList.toggle('visible', locked && state.screen === 'viewer');
+        if (locked) els.detailsDrawer.classList.remove('open');
+        updateGraphViewport();
+      }
+
+      function updateZoom() {
+        els.graph.style.transform = Math.abs(state.zoom - 1) < .001 ? '' : `scale(${state.zoom})`;
+        els.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+        updateGraphViewport();
+      }
+
+      els.renamePlanBtn.onclick = beginPlanRename;
+      els.planTitleInput.addEventListener('blur',()=>finishPlanRename(true));
+      els.planTitleInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();els.planTitleInput.blur();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finishPlanRename(false);els.renamePlanBtn.focus();}});
+      els.statementTabs.addEventListener('click', e => {
+        const tab = e.target.closest('[data-index]');
+        if (!tab) return;
+        const index = Number(tab.dataset.index);
+        let saved;
+        if (layer) {
+          if (index === state.statementIndex) return;
+          const zoom = comparison.zoom;
+          layer.statements.set(state.statementIndex, {
+            offsets:layer.offsets,
+            centerX:(els.canvasWrap.clientWidth / 2 - layer.x) / zoom,
+            centerY:(els.canvasWrap.clientHeight / 2 - layer.y) / zoom
+          });
+          saved = layer.statements.get(index);
+          layer.offsets = saved?.offsets || new Map();
+        }
+        state.statementIndex = index;
+        state.selectedId = null;
+        state.collapsedIds.clear();
         els.detailsDrawer.classList.remove('open');
-        updateGraphViewport();
+        renderAll();
+        if (saved) {
+          layer.x = els.canvasWrap.clientWidth / 2 - saved.centerX * comparison.zoom;
+          layer.y = els.canvasWrap.clientHeight / 2 - saved.centerY * comparison.zoom;
+          comparison.position(layer);
+        } else if (layer) resetLayerPosition();
+        else {
+          const rootId = currentStatement().roots[0]?.id;
+          if (rootId) requestAnimationFrame(() => centerGraphNode(rootId,'auto'));
+        }
+      });
+      els.metricSwitch.addEventListener('click',e=>{ const b=e.target.closest('[data-metric]'); if(!b)return; state.metric=b.dataset.metric; renderTree(); });
+      els.expandAllBtn.onclick=()=>{if(!state.collapsedIds.size)return;state.collapsedIds.clear();renderTree();};
+      els.tree.addEventListener('click',e=>{const pointed=document.elementFromPoint(e.clientX,e.clientY);const toggle=e.target.closest('[data-toggle]')||(els.tree.contains(pointed) && pointed.closest('[data-toggle]'));if(toggle){e.preventDefault();e.stopPropagation();state.dragMoved=false;const id=toggle.dataset.toggle;if(state.collapsedIds.has(id))state.collapsedIds.delete(id);else state.collapsedIds.add(id);renderTree();return;}if(state.dragMoved){state.dragMoved=false;return;}const row=e.target.closest('[data-id]')||pointed?.closest('.tree-row[data-id]');if(row&&els.tree.contains(row))selectNode(row.dataset.id,{centerGraph:true});});
+      els.drawerBody.addEventListener('click',e=>{const button=e.target.closest('[data-copy-detail]');if(!button)return;e.preventDefault();e.stopPropagation();const key=button.dataset.copyDetail;if(state.detailCopies.has(key))copyText(state.detailCopies.get(key));});
+      els.closeDetails.onclick=()=>{els.detailsDrawer.classList.remove('open');updateGraphViewport();};
+      els.hideDetailsCheck.onchange=()=>setDetailsLocked(els.hideDetailsCheck.checked);
+      els.detailsHandle.onclick=()=>{setDetailsLocked(false);const n=selectedNode();if(n){renderDetails(n);els.detailsDrawer.classList.add('open');updateGraphViewport();}};
+      els.queryBtn.onclick=()=>{if(els.queryBtn.disabled)return;const s=currentStatement();openTextModal('queryText',s?.batchText||s?.text);};
+      els.rawPlanBtn.onclick=()=>openTextModal('rawPlan',state.currentXml);
+      let treePan = null;
+      const trackTreePointer = event => {
+        if (event.pointerType === 'touch') return;
+        treePointer = {x:event.clientX, y:event.clientY};
+        highlightTreeBranch(event.target === els.tree ? undefined : event.target);
+      };
+      const clearTreePointer = () => {
+        treePointer = null;
+        highlightTreeBranch(null);
+      };
+      els.tree.addEventListener('pointerenter', trackTreePointer);
+      els.tree.addEventListener('pointermove', trackTreePointer);
+      els.tree.addEventListener('pointerleave', clearTreePointer);
+      els.tree.addEventListener('pointercancel', clearTreePointer);
+      els.tree.addEventListener('scroll', () => highlightTreeBranch(), {passive:true});
+      els.tree.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('[data-toggle]'))return;treePan={pointerId:e.pointerId,x:e.clientX,y:e.clientY,left:els.tree.scrollLeft,dragging:false};els.tree.setPointerCapture(e.pointerId);state.dragMoved=false;});
+      els.tree.addEventListener('pointermove',e=>{if(!treePan)return;const dx=e.clientX-treePan.x,dy=e.clientY-treePan.y;if(Math.abs(dx)+Math.abs(dy)>6)state.dragMoved=true;if(!treePan.dragging&&Math.abs(dx)<=6)return;if(!treePan.dragging){treePan.dragging=true;els.tree.classList.add('panning');}e.preventDefault();els.tree.scrollLeft=treePan.left-dx;});
+      const endTreePan=()=>{treePan=null;els.tree.classList.remove('panning');};
+      els.tree.addEventListener('pointerup',endTreePan);els.tree.addEventListener('pointercancel',endTreePan);
+
+      if (!layer) {
+        els.canvasWrap.addEventListener('click',e=>{if(state.dragMoved){state.dragMoved=false;return;}const card=e.target.closest('.node-card[data-id]');selectNode(card?.dataset.id||null,{centerTree:Boolean(card)});});
+        els.fitBtn.onclick=()=>{state.zoom=1;updateZoom();const rootId=currentStatement()?.roots[0]?.id;if(rootId)requestAnimationFrame(()=>centerGraphNode(rootId));else els.canvasWrap.scrollTo({left:0,top:0,behavior:'smooth'});};
+        let graphPan = null, graphPanFrame = 0;
+        const applyGraphPan = () => {
+          graphPanFrame = 0;
+          if (!graphPan?.captured) return;
+          els.canvasWrap.scrollLeft = graphPan.left - (graphPan.latestX - graphPan.x);
+          els.canvasWrap.scrollTop = graphPan.top - (graphPan.latestY - graphPan.y);
+        };
+        els.canvasWrap.addEventListener('pointerdown',e=>{if(e.button!==0)return;graphPan={pointerId:e.pointerId,x:e.clientX,y:e.clientY,latestX:e.clientX,latestY:e.clientY,left:els.canvasWrap.scrollLeft,top:els.canvasWrap.scrollTop,captured:false};state.dragMoved=false;});
+        els.canvasWrap.addEventListener('pointermove',e=>{if(!graphPan)return;graphPan.latestX=e.clientX;graphPan.latestY=e.clientY;const dx=e.clientX-graphPan.x,dy=e.clientY-graphPan.y;if(!graphPan.captured&&Math.abs(dx)+Math.abs(dy)<=6)return;if(!graphPan.captured){graphPan.captured=true;els.canvasWrap.setPointerCapture(graphPan.pointerId);els.canvasWrap.classList.add('panning');}state.dragMoved=true;if(!graphPanFrame)graphPanFrame=requestAnimationFrame(applyGraphPan);});
+        const endGraphPan=()=>{if(graphPanFrame){cancelAnimationFrame(graphPanFrame);graphPanFrame=0;applyGraphPan();}graphPan=null;els.canvasWrap.classList.remove('panning');};
+        els.canvasWrap.addEventListener('pointerup',endGraphPan);els.canvasWrap.addEventListener('pointercancel',endGraphPan);
+        els.canvasWrap.addEventListener('wheel',e=>{e.preventDefault();const scale=e.deltaMode===1?33:e.deltaMode===2?300:1;const deltaX=e.deltaX*scale,deltaY=e.deltaY*scale;if(!e.ctrlKey){els.canvasWrap.scrollBy({left:deltaX,top:deltaY});return;}const old=state.zoom;const factor=Math.exp(-deltaY*.0015);const next=Math.max(.35,Math.min(2.5,old*factor));if(Math.abs(next-old)<.001)return;const rect=els.canvasWrap.getBoundingClientRect();const px=e.clientX-rect.left,py=e.clientY-rect.top;const contentX=(els.canvasWrap.scrollLeft+px)/old,contentY=(els.canvasWrap.scrollTop+py)/old;state.zoom=next;updateZoom();requestAnimationFrame(()=>{els.canvasWrap.scrollLeft=contentX*next-px;els.canvasWrap.scrollTop=contentY*next-py;});},{passive:false});
+
       }
+      // Comparison offsets are in graph units. The layer camera is in viewport pixels.
+      // Keep offsets separate from the automatic layout so a selection or language
+      // change can rebuild the cards without losing a manually aligned branch.
+      function indexLayerGraph() {
+        layer.cards = new Map($$('.node-card', els.graph).map(card => [card.dataset.id, card]));
+        layer.edges = new Map($$('path[data-child]', els.graph).map(edge => [edge.dataset.child, edge]));
+        layer.nodes = new Map(state.layout.mainNodes.map(node => [node.id, node]));
+        if (layer.offsets.size) {
+          for (const id of layer.offsets.keys()) updateLayerNode(id);
+          for (const id of layer.edges.keys()) updateLayerEdge(layer.nodes.get(id));
+        }
+      }
+
+      function layerPosition(node) {
+        const offset = layer.offsets.get(node.id);
+        return {x: node._layout.x + (offset?.x || 0), y: node._layout.y + (offset?.y || 0)};
+      }
+
+      function updateLayerNode(id) {
+        const card = layer.cards.get(id);
+        const offset = layer.offsets.get(id);
+        if (card && offset) card.style.translate = `${offset.x}px ${offset.y}px`;
+      }
+
+      function updateLayerEdge(node) {
+        const edge = layer.edges.get(node.id);
+        if (edge) edge.setAttribute('d', edgePath(layerPosition(node.parent), layerPosition(node), state.layout.cardW, state.layout.cardH));
+      }
+
+      function moveBranch(nodes, dx, dy) {
+        for (const node of nodes) {
+          const previous = layer.offsets.get(node.id);
+          layer.offsets.set(node.id, {x: (previous?.x || 0) + dx, y: (previous?.y || 0) + dy});
+          updateLayerNode(node.id);
+        }
+        for (const node of nodes) updateLayerEdge(node);
+      }
+
+      function resetLayerPosition() {
+        const root = currentStatement()?.roots[0];
+        if (!root) return;
+        const {cardW, cardH} = state.layout;
+        const zoom = comparison.zoom;
+        const position = layerPosition(root);
+        const horizontalOffset = layer.index === 0 ? -cardW / 8 : cardW / 8;
+        layer.x = els.canvasWrap.clientWidth / 2 + (horizontalOffset - position.x - cardW / 2) * zoom;
+        layer.y = 36 - (position.y - layer.index * cardH / 4) * zoom;
+        comparison.position(layer);
+      }
+
+      function centerLayerCard(card) {
+        if (!comparison || !card.isConnected) return;
+        const rect = card.getBoundingClientRect();
+        const canvas = els.canvasWrap.getBoundingClientRect();
+        const insets = comparison.layers.map(side => side.els.detailsDrawer.classList.contains('open') ? side.els.detailsDrawer.offsetWidth : 0);
+        layer.x += canvas.left + (canvas.width + insets[0] - insets[1]) / 2 - (rect.left + rect.width / 2);
+        layer.y += canvas.top + canvas.height / 2 - (rect.top + rect.height / 2);
+        comparison.position(layer);
+      }
+      return {renderAll, updateZoom, centerGraphNode, updateGraphViewport, finishPlanRename, selectNode, resetLayerPosition, moveBranch};
     }
 
     function renderHistoryLists() {
@@ -1633,6 +1901,7 @@
       els.historyList.innerHTML = historyHtml(false);
       els.homeHistoryList.innerHTML = historyHtml(true);
       els.historyCount.textContent = state.history.length ? `(${state.history.length})` : '';
+      if (picker.open) refreshSources();
     }
 
     function clearHistoryDropMarkers() {
@@ -1663,7 +1932,8 @@
     }
 
     function showHome() {
-      finishPlanRename(false);
+      closeComparison();
+      singleView.finishPlanRename(false);
       state.screen = 'home';
       els.viewer.classList.remove('visible');
       els.emptyState.classList.remove('hidden');
@@ -1720,33 +1990,23 @@
       return copyText(els.queryText.textContent);
     }
 
+    async function decodeFile(file) {
+      if (file.size > 30*1024*1024) throw new Error(t('fileTooLarge'));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      // SSMS exports can be UTF-16. Some UTF-8 exports retain a UTF-16 declaration.
+      const [a, b] = bytes;
+      const encoding = (a === 0xff && b === 0xfe) || (a === 0x3c && b === 0) ? 'utf-16le'
+        : (a === 0xfe && b === 0xff) || (a === 0 && b === 0x3c) ? 'utf-16be' : 'utf-8';
+      return new TextDecoder(encoding, {fatal:true}).decode(bytes);
+    }
+
     async function readFile(file) {
       if(!file) return;
-      if(file.size > 30*1024*1024) { toast(t('fileTooLarge'),true); return; }
       const displayName = els.planNameInput.value.trim() || file.name;
       try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        // SSMS exports can be UTF-16. Some UTF-8 exports retain a UTF-16 declaration.
-        const [a, b] = bytes;
-        const encoding = (a === 0xff && b === 0xfe) || (a === 0x3c && b === 0) ? 'utf-16le'
-          : (a === 0xfe && b === 0xff) || (a === 0 && b === 0x3c) ? 'utf-16be' : 'utf-8';
-        await loadXml(new TextDecoder(encoding, {fatal:true}).decode(bytes), displayName, true);
+        await loadXml(await decodeFile(file), displayName, true);
       }
       catch(err) { toast(err.message || t('openFailed'),true); }
-    }
-
-    function setDetailsLocked(locked) {
-      state.detailsLocked = locked;
-      els.hideDetailsCheck.checked = locked;
-      els.detailsHandle.classList.toggle('visible', locked && state.screen === 'viewer');
-      if (locked) els.detailsDrawer.classList.remove('open');
-      updateGraphViewport();
-    }
-
-    function updateZoom() {
-      els.graph.style.transform = Math.abs(state.zoom - 1) < .001 ? '' : `scale(${state.zoom})`;
-      els.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
-      updateGraphViewport();
     }
 
     let suppressHistoryClick = false;
@@ -1768,28 +2028,22 @@
     }
 
     els.chooseBtn.onclick = () => els.fileInput.click();
-    els.renamePlanBtn.onclick = beginPlanRename;
-    els.planTitleInput.addEventListener('blur',()=>finishPlanRename(true));
-    els.planTitleInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();els.planTitleInput.blur();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finishPlanRename(false);els.renamePlanBtn.focus();}});
     els.menuBtn.onclick = showHome;
     els.fileInput.onchange = () => { readFile(els.fileInput.files[0]); els.fileInput.value=''; };
     els.parsePasteBtn.onclick = async () => { const xml=els.pasteBox.value.trim(); if(!xml)return toast(t('pasteFirst'),true); const name=els.planNameInput.value.trim()||`${t('pastedPlan')}.sqlplan`; try{await loadXml(xml,name,true);}catch(err){toast(err.message,true);} };
     const isFileDrag=e=>Array.from(e.dataTransfer?.types||[]).includes('Files');
     ['dragenter','dragover'].forEach(type => document.addEventListener(type,e=>{if(!isFileDrag(e))return;e.preventDefault();els.dropCard.classList.add('drag');}));
     ['dragleave','drop'].forEach(type => document.addEventListener(type,e=>{if(!isFileDrag(e))return;e.preventDefault();els.dropCard.classList.remove('drag');}));
-    document.addEventListener('drop',e=>{if(isFileDrag(e))readFile(e.dataTransfer.files[0]);});
-    els.statementTabs.addEventListener('click',e=>{ const b=e.target.closest('[data-index]'); if(!b)return; state.statementIndex=Number(b.dataset.index); const s=currentStatement(); state.selectedId=null; state.collapsedIds.clear(); els.detailsDrawer.classList.remove('open'); renderAll(); const rootId=s.roots[0]?.id; if(rootId)requestAnimationFrame(()=>centerGraphNode(rootId,'auto')); });
-    els.metricSwitch.addEventListener('click',e=>{ const b=e.target.closest('[data-metric]'); if(!b)return; state.metric=b.dataset.metric; renderTree(); });
-    els.expandAllBtn.onclick=()=>{if(!state.collapsedIds.size)return;state.collapsedIds.clear();renderTree();};
-    els.tree.addEventListener('click',e=>{const pointed=document.elementFromPoint(e.clientX,e.clientY);const toggle=e.target.closest('[data-toggle]')||pointed?.closest('[data-toggle]');if(toggle){e.preventDefault();e.stopPropagation();state.dragMoved=false;const id=toggle.dataset.toggle;if(state.collapsedIds.has(id))state.collapsedIds.delete(id);else state.collapsedIds.add(id);renderTree();return;}if(state.dragMoved){state.dragMoved=false;return;}const row=e.target.closest('[data-id]')||pointed?.closest('.tree-row[data-id]');if(row&&els.tree.contains(row))selectNode(row.dataset.id,{centerGraph:true});});
-    els.canvasWrap.addEventListener('click',e=>{if(state.dragMoved){state.dragMoved=false;return;}const card=e.target.closest('.node-card[data-id]');selectNode(card?.dataset.id||null,{centerTree:Boolean(card)});});
-    els.drawerBody.addEventListener('click',e=>{const button=e.target.closest('[data-copy-detail]');if(!button)return;e.preventDefault();e.stopPropagation();const key=button.dataset.copyDetail;if(state.detailCopies.has(key))copyText(state.detailCopies.get(key));});
-    els.closeDetails.onclick=()=>{els.detailsDrawer.classList.remove('open');updateGraphViewport();};
-    els.hideDetailsCheck.onchange=()=>setDetailsLocked(els.hideDetailsCheck.checked);
-    els.detailsHandle.onclick=()=>{setDetailsLocked(false);const n=selectedNode();if(n){renderDetails(n);els.detailsDrawer.classList.add('open');updateGraphViewport();}};
-    els.fitBtn.onclick=()=>{state.zoom=1;updateZoom();const rootId=currentStatement()?.roots[0]?.id;if(rootId)requestAnimationFrame(()=>centerGraphNode(rootId));else els.canvasWrap.scrollTo({left:0,top:0,behavior:'smooth'});};
-    els.queryBtn.onclick=()=>{if(els.queryBtn.disabled)return;const s=currentStatement();openTextModal('queryText',s?.batchText||s?.text);};
-    els.rawPlanBtn.onclick=()=>openTextModal('rawPlan',state.currentXml);
+    document.addEventListener('drop', e => {
+      if (!isFileDrag(e)) return;
+      if (picker.open) {
+        const input = e.target.closest('.plan-source')?.querySelector('input');
+        if (input && !readingSources) {
+          input.files = e.dataTransfer.files;
+          input.dispatchEvent(new Event('change'));
+        }
+      } else readFile(e.dataTransfer.files[0]);
+    });
     els.copyTextBtn.onclick=copyModalText;
     els.closeQuery.onclick=()=>els.queryModal.classList.remove('open');
     els.queryModal.addEventListener('click',e=>{if(e.target===els.queryModal)els.queryModal.classList.remove('open');});
@@ -1803,48 +2057,314 @@
     els.homeHistoryList.addEventListener('dragend',()=>{historyDrag=null;clearHistoryDropMarkers();});
     els.clearHistoryBtn.onclick=els.homeClearHistoryBtn.onclick=clearHistory;
     els.languageSelect.onchange=()=>{locale=els.languageSelect.value;localStorage.setItem('sql-plan-language',locale);applyI18n();};
-    window.addEventListener('keydown',e=>{if(e.key==='Escape'){els.queryModal.classList.remove('open');els.detailsDrawer.classList.remove('open');updateGraphViewport();openHistory(false);}});
-
-    let graphPan = null, graphPanFrame = 0;
-    const applyGraphPan = () => {
-      graphPanFrame = 0;
-      if (!graphPan?.captured) return;
-      els.canvasWrap.scrollLeft = graphPan.left - (graphPan.latestX - graphPan.x);
-      els.canvasWrap.scrollTop = graphPan.top - (graphPan.latestY - graphPan.y);
-    };
-    els.canvasWrap.addEventListener('pointerdown',e=>{if(e.button!==0)return;graphPan={pointerId:e.pointerId,x:e.clientX,y:e.clientY,latestX:e.clientX,latestY:e.clientY,left:els.canvasWrap.scrollLeft,top:els.canvasWrap.scrollTop,captured:false};state.dragMoved=false;});
-    els.canvasWrap.addEventListener('pointermove',e=>{if(!graphPan)return;graphPan.latestX=e.clientX;graphPan.latestY=e.clientY;const dx=e.clientX-graphPan.x,dy=e.clientY-graphPan.y;if(!graphPan.captured&&Math.abs(dx)+Math.abs(dy)<=6)return;if(!graphPan.captured){graphPan.captured=true;els.canvasWrap.setPointerCapture(graphPan.pointerId);els.canvasWrap.classList.add('panning');}state.dragMoved=true;if(!graphPanFrame)graphPanFrame=requestAnimationFrame(applyGraphPan);});
-    const endGraphPan=()=>{if(graphPanFrame){cancelAnimationFrame(graphPanFrame);graphPanFrame=0;applyGraphPan();}graphPan=null;els.canvasWrap.classList.remove('panning');};
-    els.canvasWrap.addEventListener('pointerup',endGraphPan);els.canvasWrap.addEventListener('pointercancel',endGraphPan);
-    els.canvasWrap.addEventListener('wheel',e=>{e.preventDefault();const scale=e.deltaMode===1?33:e.deltaMode===2?300:1;const deltaX=e.deltaX*scale,deltaY=e.deltaY*scale;if(!e.ctrlKey){els.canvasWrap.scrollBy({left:deltaX,top:deltaY});return;}const old=state.zoom;const factor=Math.exp(-deltaY*.0015);const next=Math.max(.35,Math.min(2.5,old*factor));if(Math.abs(next-old)<.001)return;const rect=els.canvasWrap.getBoundingClientRect();const px=e.clientX-rect.left,py=e.clientY-rect.top;const contentX=(els.canvasWrap.scrollLeft+px)/old,contentY=(els.canvasWrap.scrollTop+py)/old;state.zoom=next;updateZoom();requestAnimationFrame(()=>{els.canvasWrap.scrollLeft=contentX*next-px;els.canvasWrap.scrollTop=contentY*next-py;});},{passive:false});
-
-    let treePan = null;
-    const trackTreePointer = event => {
-      if (event.pointerType === 'touch') return;
-      treePointer = {x:event.clientX, y:event.clientY};
-      highlightTreeBranch(event.target === els.tree ? undefined : event.target);
-    };
-    const clearTreePointer = () => {
-      treePointer = null;
-      highlightTreeBranch(null);
-    };
-    els.tree.addEventListener('pointerenter', trackTreePointer);
-    els.tree.addEventListener('pointermove', trackTreePointer);
-    els.tree.addEventListener('pointerleave', clearTreePointer);
-    els.tree.addEventListener('pointercancel', clearTreePointer);
-    els.tree.addEventListener('scroll', () => highlightTreeBranch(), {passive:true});
-    els.tree.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('[data-toggle]'))return;treePan={pointerId:e.pointerId,x:e.clientX,y:e.clientY,left:els.tree.scrollLeft,dragging:false};els.tree.setPointerCapture(e.pointerId);state.dragMoved=false;});
-    els.tree.addEventListener('pointermove',e=>{if(!treePan)return;const dx=e.clientX-treePan.x,dy=e.clientY-treePan.y;if(Math.abs(dx)+Math.abs(dy)>6)state.dragMoved=true;if(!treePan.dragging&&Math.abs(dx)<=6)return;if(!treePan.dragging){treePan.dragging=true;els.tree.classList.add('panning');}e.preventDefault();els.tree.scrollLeft=treePan.left-dx;});
-    const endTreePan=()=>{treePan=null;els.tree.classList.remove('panning');};
-    els.tree.addEventListener('pointerup',endTreePan);els.tree.addEventListener('pointercancel',endTreePan);
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || picker.open) return;
+      if (els.queryModal.classList.contains('open')) els.queryModal.classList.remove('open');
+      else if (els.historyPanel.classList.contains('open')) openHistory(false);
+      else if (comparison) comparison.closeDetails();
+      else { els.detailsDrawer.classList.remove('open'); singleView.updateGraphViewport(); }
+    });
 
     let resizing=false;
     els.resizer.addEventListener('pointerdown',e=>{resizing=true;els.resizer.setPointerCapture(e.pointerId);els.resizer.classList.add('dragging');});
     els.resizer.addEventListener('pointermove',e=>{if(!resizing)return;const width=Math.max(270,Math.min(window.innerWidth*.65,e.clientX));document.documentElement.style.setProperty('--left-width',width+'px');});
     els.resizer.addEventListener('pointerup',()=>{resizing=false;els.resizer.classList.remove('dragging');});
 
-    if ('ResizeObserver' in window) new ResizeObserver(updateGraphViewport).observe(els.canvasWrap);
-    else window.addEventListener('resize', updateGraphViewport);
+    const picker = $('#comparePicker');
+    const sources = $$('.plan-source', picker);
+    const startCompare = $('#startCompare');
+    let pickerSession = 0;
+    let readingSources = false;
+
+    function refreshSources() {
+      for (const source of sources) {
+        const select = $('select', source);
+        for (const control of $$('button, input, select', source)) control.disabled = readingSources;
+        const file = $('input', source).files[0];
+        const previous = select.value;
+        select.replaceChildren(new Option(t('fromHistory'), ''));
+        if (file) select.add(new Option(file.name, 'file'));
+        for (const item of state.history) select.add(new Option(item.name, item.id));
+        select.value = previous;
+      }
+      startCompare.disabled = readingSources || sources.some(source => !$('select', source).value);
+    }
+
+    for (const source of sources) {
+      const input = $('input', source);
+      const select = $('select', source);
+      $('button', source).onclick = () => input.click();
+      input.onchange = () => {
+        refreshSources();
+        if (input.files.length) select.value = 'file';
+        select.onchange();
+      };
+      select.onchange = () => {
+        $('.picker-error', picker).textContent = '';
+        refreshSources();
+      };
+    }
+
+    $('#compareBtn').onclick = () => {
+      pickerSession++;
+      readingSources = false;
+      for (const source of sources) {
+        $('input', source).value = '';
+        $('select', source).value = '';
+      }
+      $('.picker-error', picker).textContent = '';
+      refreshSources();
+      picker.showModal();
+    };
+    $('#cancelCompare').onclick = () => picker.close();
+    startCompare.onclick = async () => {
+      if (readingSources) return;
+      const session = pickerSession;
+      readingSources = true;
+      refreshSources();
+      try {
+        const inputs = await Promise.all(sources.map(async (source, index) => {
+          const choice = $('select', source).value;
+          try {
+            const file = choice === 'file' && $('input', source).files[0];
+            const saved = state.history.find(item => item.id === choice);
+            const name = file ? file.name : saved.name;
+            const xml = file ? await decodeFile(file) : saved.xml;
+            return {name, xml, plan:parseShowPlan(xml, name), file};
+          } catch (error) {
+            throw new Error(t(index ? 'planB' : 'planA') + ' · ' + error.message);
+          }
+        }));
+        if (!picker.open || session !== pickerSession) return;
+        picker.close();
+        openComparison(inputs);
+        try {
+          for (const input of inputs) if (input.file) await savePlan(input.xml, input.name, input.plan);
+          await refreshHistory();
+        } catch { toast(t('planSaveFailed'), true); }
+      } catch (error) {
+        if (session === pickerSession) $('.picker-error', picker).textContent = error.message;
+      } finally {
+        if (session === pickerSession) {
+          readingSources = false;
+          refreshSources();
+        }
+      }
+    };
+
+    const compareScreen = $('#comparison');
+    const field = $('.compare-field', compareScreen);
+    const canvas = $('.compare-canvas', field);
+    const foreground = $('#foreground');
+    const railButtons = $$('.rail-toggle', compareScreen);
+    const viewTemplates = ['planSidebar','detailsDrawer','detailsHandle','queryBtn','rawPlanBtn']
+      .map(key => els[key].cloneNode(true));
+
+    function createLayer(input, index) {
+      const layerEls = {canvasWrap:canvas};
+      for (const template of viewTemplates) {
+        const clone = template.cloneNode(true);
+        for (const element of [clone, ...$$('[id]', clone)]) {
+          layerEls[element.id] = element;
+          element.dataset.role = element.id;
+          element.removeAttribute('id');
+        }
+      }
+      const rail = document.createElement('aside');
+      rail.className = 'sidebar compare-rail';
+      rail.dataset.side = index;
+      rail.append(layerEls.planSidebar);
+      layerEls.planSidebar.classList.remove('hidden');
+      const links = document.createElement('div');
+      links.className = 'compare-links';
+      links.append(layerEls.queryBtn, layerEls.rawPlanBtn);
+      $('.plan-head', rail).append(links);
+      compareScreen.append(rail);
+      for (const element of [layerEls.detailsDrawer, layerEls.detailsHandle]) {
+        element.dataset.side = index;
+        field.append(element);
+      }
+      const graph = layerEls.graph = document.createElement('div');
+      graph.className = 'graph';
+      graph.dataset.side = index;
+      canvas.append(graph);
+      const viewState = Object.assign(newPlanState(), {plan:input.plan, currentXml:input.xml, currentFile:input.name, screen:'viewer'});
+      const layer = {index, els:layerEls, rail, offsets:new Map(), statements:new Map(), x:0, y:0};
+      layer.view = createPlanView(layerEls, viewState, layer);
+      return layer;
+    }
+
+    function closeComparison() {
+      if (!comparison) return;
+      comparison.dispose();
+      comparison = null;
+      compareScreen.classList.add('hidden');
+      $('.workspace').classList.remove('hidden');
+    }
+
+    function openComparison(inputs) {
+      closeComparison();
+      $('.workspace').classList.add('hidden');
+      compareScreen.classList.remove('hidden');
+      els.menuBtn.classList.remove('hidden');
+      els.historyBtn.classList.remove('hidden');
+      const layers = inputs.map(createLayer);
+      let last = layers[0];
+      let drag = null;
+      let dragged = false;
+      let frame = 0;
+      const narrow = window.matchMedia('(max-width: 650px)');
+      const events = new AbortController();
+      const on = (el, type, fn, options = {}) => el.addEventListener(type, fn, {...options, signal:events.signal});
+      const front = () => foreground.value === 'auto' ? last : layers[Number(foreground.value)];
+      const syncOrder = () => layers.forEach(layer => {
+        const isFront = layer === front();
+        layer.els.graph.style.zIndex = isFront ? 1 : 0;
+        railButtons[layer.index].classList.toggle('is-front', isFront);
+      });
+      const position = layer => {
+        layer.els.graph.style.transform = `translate(${layer.x}px, ${layer.y}px) scale(${comparison.zoom})`;
+      };
+      function render() {
+        layers.forEach(layer => layer.view.renderAll());
+      }
+      function reset() {
+        viewportWidth = canvas.clientWidth;
+        comparison.zoom = 1;
+        $('#compareZoom').textContent = '100%';
+        for (const layer of layers) {
+          layer.offsets.clear();
+          layer.statements.clear();
+          layer.view.renderAll();
+          layer.view.resetLayerPosition();
+        }
+      }
+      comparison = {
+        layers, zoom:1, render, position,
+        activate(layer, fromTree) {
+          last = layer;
+          syncOrder();
+          if (fromTree && narrow.matches) showRail(layer.index, false);
+        },
+        closeDetails() { layers.forEach(layer => layer.els.detailsDrawer.classList.remove('open')); },
+        dispose() {
+          events.abort();
+          resizeObserver.disconnect();
+          cancelAnimationFrame(frame);
+          canvas.classList.remove('panning');
+          layers.forEach(({els, rail}) => { rail.remove(); els.graph.remove(); els.detailsDrawer.remove(); els.detailsHandle.remove(); });
+        }
+      };
+      foreground.value = 'auto';
+      syncOrder();
+      on(foreground, 'change', syncOrder);
+      on($('#compareReset'), 'click', reset);
+      function showRail(index, visible) {
+        layers[index].rail.classList.toggle('hidden', !visible);
+        railButtons[index].setAttribute('aria-expanded', visible);
+      }
+      railButtons.forEach((button, index) => {
+        showRail(index, !narrow.matches);
+        on(button, 'click', () => {
+          const opening = layers[index].rail.classList.contains('hidden');
+          if (opening && narrow.matches) showRail(1-index, false);
+          showRail(index, opening);
+        });
+      });
+      on(narrow, 'change', () => layers.forEach(layer => showRail(layer.index, !narrow.matches)));
+      let viewportWidth = canvas.clientWidth;
+      const resizeObserver = new ResizeObserver(() => {
+        const width = canvas.clientWidth;
+        for (const layer of layers) {
+          layer.x += (width - viewportWidth) / 2;
+          position(layer);
+        }
+        viewportWidth = width;
+      });
+      resizeObserver.observe(canvas);
+
+      const layerAt = target => {
+        const graph = target.closest('.graph[data-side]');
+        return graph ? layers[Number(graph.dataset.side)] : front();
+      };
+      on(canvas, 'click', e => {
+        if (dragged) { dragged = false; return; }
+        const card = e.target.closest('.node-card');
+        layerAt(e.target).view.selectNode(card?.dataset.id || null, {centerTree:Boolean(card)});
+      });
+      on(canvas, 'pointerdown', e => {
+        if (e.button !== 0 || drag) return;
+        const layer = layerAt(e.target);
+        const card = e.target.closest('.node-card');
+        const branch = card && e.ctrlKey ? flatten([layer.nodes.get(card.dataset.id)]) : null;
+        drag = {layer, branch, id:e.pointerId, x:e.clientX, y:e.clientY, nextX:e.clientX, nextY:e.clientY};
+        dragged = false;
+      });
+      function applyDrag() {
+        frame = 0;
+        const {layer, branch, nextX, nextY} = drag;
+        const dx = nextX - drag.x, dy = nextY - drag.y;
+        if (branch) layer.view.moveBranch(branch, dx / comparison.zoom, dy / comparison.zoom);
+        else {
+          layer.x += dx;
+          layer.y += dy;
+          position(layer);
+        }
+        drag.x = nextX;
+        drag.y = nextY;
+      }
+      on(canvas, 'pointermove', e => {
+        if (drag?.id !== e.pointerId) return;
+        drag.nextX = e.clientX;
+        drag.nextY = e.clientY;
+        if (!dragged) {
+          if (Math.abs(drag.nextX-drag.x) + Math.abs(drag.nextY-drag.y) <= 6) return;
+          dragged = true;
+          comparison.activate(drag.layer);
+          canvas.setPointerCapture(e.pointerId);
+          canvas.classList.add('panning');
+        }
+        if (!frame) frame = requestAnimationFrame(applyDrag);
+      });
+      function endDrag(e) {
+        if (drag?.id !== e.pointerId) return;
+        if (frame) { cancelAnimationFrame(frame); applyDrag(); }
+        drag = null;
+        canvas.classList.remove('panning');
+      }
+      on(window, 'pointerup', endDrag);
+      on(window, 'pointercancel', endDrag);
+      on(canvas, 'wheel', e => {
+        e.preventDefault();
+        if (drag) return;
+        const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 300 : 1;
+        if (!e.ctrlKey) {
+          const layer = layerAt(e.target);
+          layer.x -= e.deltaX * unit;
+          layer.y -= e.deltaY * unit;
+          position(layer);
+          return;
+        }
+        const old = comparison.zoom;
+        comparison.zoom = Math.max(.35, Math.min(2.5, old * Math.exp(-e.deltaY * unit * .0015)));
+        const ratio = comparison.zoom / old;
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left, y = e.clientY - rect.top;
+        for (const layer of layers) {
+          layer.x = x + (layer.x - x) * ratio;
+          layer.y = y + (layer.y - y) * ratio;
+          position(layer);
+        }
+        $('#compareZoom').textContent = Math.round(comparison.zoom * 100) + '%';
+      }, {passive:false});
+      applyI18n();
+      layers.forEach(layer => layer.view.resetLayerPosition());
+      $('#compareZoom').textContent = '100%';
+    }
+
+    const singleView = createPlanView(els, state);
+    if ('ResizeObserver' in window) new ResizeObserver(singleView.updateGraphViewport).observe(els.canvasWrap);
+    else window.addEventListener('resize', singleView.updateGraphViewport);
 
     applyI18n();
     refreshHistory().catch(()=>{});

@@ -289,7 +289,7 @@ try {
   if (structure.detailsButton || !structure.flagSvg || structure.emojiLanguage) failures.push(`Toolbar or embedded language flags failed: ${JSON.stringify(structure)}`);
   if (structure.buildText!=='SQL Server build test' || !structure.buildTitle || structure.stats.length!==4 || structure.stats[0].text!=='Statement time: 5.85 min' || structure.stats[1].text!=='CPU: 1.56 min' || structure.stats[2].text!=='Compilation: 23 ms' || structure.stats[3].text!=='Peak used grant: 2.00 MB' || !structure.stats[3].title.includes('MaxUsedMemory')) failures.push(`Plan summary metrics failed: ${JSON.stringify(structure)}`);
   if (Math.abs(structure.renameWidth-22)>1 || Math.abs(structure.renameHeight-22)>1 || structure.renameRightError>1 || !structure.renameIcon || structure.renameTitle!=='Rename plan' || structure.renameAria!=='Rename plan') failures.push(`Plan rename control layout failed: ${JSON.stringify(structure)}`);
-  if (structure.version!=='v0.4.3' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
+  if (structure.version!=='v0.5.1' || structure.versionFont>11 || structure.versionColor==='rgb(237, 241, 247)') failures.push(`Application version label failed: ${JSON.stringify(structure)}`);
   if (structure.toggleFont < 20 || (structure.toggleOpacity !== '0' && !structure.hoverNone) || structure.barBackground === 'rgba(0, 0, 0, 0)' || structure.barMask === 'rgba(0, 0, 0, 0)' || structure.metricsBackground === 'rgba(0, 0, 0, 0)' || Number(structure.metricsZ) <= Number(structure.nameZ) || structure.metricsWidth <= structure.contentsWidth) failures.push(`Tree controls or opaque metric column failed: ${JSON.stringify(structure)}`);
   const subplanPacking = await evaluate(`(() => {
     const zones=Array.from(document.querySelectorAll('.subplan-zone')).map(zone=>({number:zone.dataset.subplanZone,left:zone.offsetLeft,right:zone.offsetLeft+zone.offsetWidth,top:zone.offsetTop,bottom:zone.offsetTop+zone.offsetHeight,center:zone.offsetLeft+zone.offsetWidth/2}));
@@ -666,6 +666,99 @@ try {
   await evaluate('location.reload();true');
   const persistedHistoryOrder = await retry(async()=>{const value=await evaluate(`Array.from(document.querySelectorAll('#homeHistoryList .history-item')).map(item=>item.dataset.id)`);if(value.length!==expectedHistoryOrder.length)throw new Error('History has not reloaded');return value;},120);
   if (JSON.stringify(persistedHistoryOrder)!==JSON.stringify(expectedHistoryOrder)) failures.push(`History order was not persisted: ${JSON.stringify({expectedHistoryOrder,persistedHistoryOrder})}`);
+  await send('Emulation.setDeviceMetricsOverride', {width:1440, height:900, deviceScaleFactor:1, mobile:false});
+  const secondPlan = partialPlan.replace('<IndexScan/></RelOp>', '<IndexScan><RelOp NodeId="3" PhysicalOp="Filter"><Filter/></RelOp></IndexScan></RelOp>');
+  await evaluate(`(() => {
+    document.querySelector('#compareBtn').click();
+    const source = document.querySelector('#sourceA');
+    source.value = Array.from(source.options).find(option => option.text === 'partial.sqlplan').value;
+    source.dispatchEvent(new Event('change'));
+    const file = document.querySelector('.plan-source[data-side="1"] input');
+    const data = new DataTransfer();
+    data.items.add(new File(['<wrong/>'], 'invalid.sqlplan'));
+    file.files = data.files;
+    file.dispatchEvent(new Event('change'));
+    document.querySelector('#startCompare').click();
+  })()`);
+  await retry(async () => assert.match(await evaluate("document.querySelector('.picker-error').textContent"), /Plan 2/));
+  assert.ok(await evaluate("document.querySelector('#comparePicker').open && document.querySelector('#sourceA').value"));
+  await evaluate(`(() => {
+    const file = document.querySelector('.plan-source[data-side="1"] input');
+    const data = new DataTransfer();
+    data.items.add(new File([${JSON.stringify(secondPlan)}], 'comparison.sqlplan'));
+    file.files = data.files;
+    file.dispatchEvent(new Event('change'));
+    document.querySelector('#startCompare').click();
+  })()`);
+  await retry(async () => assert.equal(await evaluate("document.querySelectorAll('.compare-canvas .graph').length"), 2));
+  const comparisonSnapshot = () => evaluate(`Array.from(document.querySelectorAll('.compare-canvas .graph'), graph => ({
+    front:graph.style.zIndex === '1', scale:new DOMMatrix(getComputedStyle(graph).transform).a,
+    cards:Object.fromEntries(Array.from(graph.querySelectorAll('.node-card'), card => {
+      const {x,y,width} = card.getBoundingClientRect();
+      return [card.dataset.nodeId, {x,y,width}];
+    })),
+    edges:Array.from(graph.querySelectorAll('.edge'), path => path.getAttribute('d'))
+  }))`);
+  const start = await comparisonSnapshot();
+  assert.deepEqual(start.map(layer => layer.front), [true,false]);
+  assert.equal(await evaluate("document.querySelector('#foreground').value"), 'auto');
+  assert.equal(start[1].cards[0].x - start[0].cards[0].x, 55);
+  assert.equal(start[1].cards[0].y - start[0].cards[0].y, 26.5);
+  async function mouseDrag(card, dx, dy, modifiers = 0) {
+    const x = card.x + 12, y = card.y + 12;
+    await send('Input.dispatchMouseEvent', {type:'mousePressed',x,y,button:'left',buttons:1,clickCount:1,modifiers});
+    await send('Input.dispatchMouseEvent', {type:'mouseMoved',x:x+dx,y:y+dy,button:'left',buttons:1,modifiers});
+    await send('Input.dispatchMouseEvent', {type:'mouseReleased',x:x+dx,y:y+dy,button:'left',buttons:0,clickCount:1,modifiers});
+  }
+  const pin = value => evaluate(`document.querySelector('#foreground').value=${JSON.stringify(value)};document.querySelector('#foreground').dispatchEvent(new Event('change'))`);
+  await pin('1');
+  await mouseDrag(start[1].cards[1], 48, -22, 2);
+  const moved = await comparisonSnapshot();
+  assert.deepEqual(moved[0].cards, start[0].cards);
+  for (const id of [1,3]) {
+    assert.equal(moved[1].cards[id].x - start[1].cards[id].x, 48);
+    assert.equal(moved[1].cards[id].y - start[1].cards[id].y, -22);
+  }
+  for (const id of [0,2]) assert.deepEqual(moved[1].cards[id], start[1].cards[id]);
+  assert.notDeepEqual(moved[1].edges, start[1].edges);
+  await evaluate(`const tabs = document.querySelectorAll('.compare-rail[data-side="1"] .statement-tab');
+    tabs[1].click(); document.querySelector('.compare-rail[data-side="1"] .statement-tab').click();`);
+  assert.deepEqual((await comparisonSnapshot())[1], moved[1]);
+  await pin('0');
+  await mouseDrag(start[0].cards[0], -36, 44);
+  const panned = await comparisonSnapshot();
+  assert.deepEqual(panned[1].cards, moved[1].cards);
+  for (const id of [0,1,2]) {
+    assert.equal(panned[0].cards[id].x - start[0].cards[id].x, -36);
+    assert.equal(panned[0].cards[id].y - start[0].cards[id].y, 44);
+  }
+  await evaluate(`document.querySelector('.compare-canvas').dispatchEvent(new WheelEvent('wheel',{ctrlKey:true,deltaY:-150,clientX:700,clientY:300,cancelable:true}))`);
+  const zoomed = await comparisonSnapshot();
+  assert.ok(zoomed[0].scale > 1);
+  assert.equal(zoomed[0].scale, zoomed[1].scale);
+  await evaluate("document.querySelector('#compareReset').click()");
+  const reset = await comparisonSnapshot();
+  assert.deepEqual(reset, start);
+  await pin('auto');
+  await evaluate(`document.querySelector('.compare-canvas [data-side="0"] [data-node-id="1"]').click();
+    document.querySelector('.compare-canvas [data-side="1"] [data-node-id="3"]').click();`);
+  assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.compare-field .details-drawer.open [data-role="drawerTitle"]'), el => el.textContent)`), ['Index Seek','Filter']);
+  assert.deepEqual((await comparisonSnapshot()).map(layer => layer.front), [false,true]);
+  await evaluate("document.querySelector('.compare-rail[data-side=\"1\"] [data-index=\"1\"]').click()");
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.compare-field .details-drawer.open'), el => el.dataset.side)"), ['0']);
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.compare-rail .statement-tab.active'), el => el.dataset.index)"), ['0','1']);
+  await pin('0');
+  await evaluate("document.querySelector('.compare-canvas [data-side=\"1\"] [data-node-id=\"0\"]').click()");
+  assert.deepEqual((await comparisonSnapshot()).map(layer => layer.front), [true,false]);
+  await pin('auto');
+  assert.deepEqual((await comparisonSnapshot()).map(layer => layer.front), [false,true]);
+  await send('Emulation.setDeviceMetricsOverride', {width:390, height:800, deviceScaleFactor:1, mobile:false});
+  await retry(async () => assert.equal(await evaluate("document.querySelectorAll('.compare-rail.hidden').length"), 2));
+  await evaluate("document.querySelector('.rail-toggle[data-side=\"0\"]').click(); document.querySelector('.compare-rail[data-side=\"0\"] .tree-row').click()");
+  assert.ok(await evaluate("document.querySelector('.compare-rail[data-side=\"0\"]').classList.contains('hidden') && document.querySelector('.compare-field .details-drawer[data-side=\"0\"]').classList.contains('open')"));
+  await send('Emulation.clearDeviceMetricsOverride');
+  await evaluate("document.querySelector('#menuBtn').click(); document.querySelector('#homeHistoryList .history-item').click()");
+  await retry(async () => assert.equal(await evaluate("document.querySelector('#viewer').classList.contains('visible') && !document.querySelector('.compare-canvas .graph')"), true));
   if (plans.length > 10 && (!timeAlerts || !rowAlerts || maxIndent <= 105)) failures.push(`PEV2 alerts or deep indentation missing: ${JSON.stringify({timeAlerts,rowAlerts,maxIndent})}`);
   socket.close();
   if (browserErrors.length) failures.push(...browserErrors.map(x => `Browser exception: ${x}`));
